@@ -113,8 +113,12 @@ tasks:
     timeout: 120m
     runner:
       cpus: 8
+      memory: 32GB
     run: |
       set -euo pipefail
+      # Do not rely on RWX_ENV PATH propagation from heavy-tools (lost when
+      # sibling dependency layers merge); the binaries live in $HOME.
+      export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
       bash scripts/build_quixote_vortex.sh
       QUIXOTE_TEST_VORTEX=1 pixi run test
       pixi run build
