@@ -47,7 +47,6 @@ tasks:
     with:
       repository: https://github.com/elviskahoro/mojo-csv2vortex.git
       ref: ${{ init.commit-sha }}
-      github-token: ${{ github.token }}
   - key: pixi
     tool-cache: mojo-csv2vortex-ci-pixi
     run: |
