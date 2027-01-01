@@ -92,8 +92,13 @@ QUIXOTE_TEST_VORTEX=1                 # enables the Python round-trip test
 
 ## Status
 
-Scaffold + CLI + converter core. Remaining, tracked in
-[mojo-monorepo#61](https://github.com/elviskahoro/mojo-monorepo/issues/61):
-CI pipeline that runs `scripts/build_quixote_vortex.sh` and the round-trip
-test on RWX (Linux x86-64), then Roborev/Pullfrog adoption via
-`scripts/scaffold-mojo/` in the monorepo.
+Scaffold + CLI + converter core, plus `.rwx/ci.yml` and
+`.depot/workflows/ci.yml`: the fast suite and the heavy
+`quixote-roundtrip` task (source-builds Quixote+Vortex, runs the
+round-trip test enabled, and converts `tests/sample.csv` end to end
+through the CLI). First green round-trip run: Depot, 2027-01-01
+(4/4 vortex ctests with upstream `vortex_write` mtime case excluded,
+Python round-trip 2 passed, CLI convert/refuse/overwrite verified).
+Roborev/Pullfrog configs adopted from the scaffold templates.
+Remaining follow-ups: mojo-check/trunk adoption via
+`scripts/scaffold-mojo/`.
