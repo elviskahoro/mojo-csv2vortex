@@ -6,7 +6,7 @@ struct Options(Copyable, Movable):
     var output: String
     var overwrite: Bool
 
-    def __init__(out self, input: String, output: String, overwrite: Bool):
+    def __init__(out self, var input: String, var output: String, overwrite: Bool):
         self.input = input^
         self.output = output^
         self.overwrite = overwrite
