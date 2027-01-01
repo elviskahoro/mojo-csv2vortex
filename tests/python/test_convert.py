@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 
 import pytest
+from csv2vortex.convert import convert_csv
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("QUIXOTE_TEST_VORTEX") != "1",
@@ -19,10 +20,8 @@ pytestmark = pytest.mark.skipif(
 SAMPLE = Path(__file__).resolve().parents[1] / "sample.csv"
 
 
-def test_round_trip(tmp_path):
+def test_round_trip(tmp_path: Path) -> None:
     import quixote as qe
-
-    from csv2vortex.convert import convert_csv
 
     out = tmp_path / "sample.vortex"
     result = convert_csv(str(SAMPLE), str(out))
@@ -37,8 +36,7 @@ def test_round_trip(tmp_path):
     assert table.column("active").to_pylist() == [True, False, True, True]
 
 
-def test_missing_input(tmp_path):
-    from csv2vortex.convert import convert_csv
+def test_missing_input(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="not found"):
         convert_csv(str(tmp_path / "nope.csv"), str(tmp_path / "x.vortex"))

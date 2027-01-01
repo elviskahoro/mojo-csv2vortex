@@ -1,0 +1,34 @@
+# Repo-local ruff config for the Python side (python/, tests/python/).
+# Mirrors the sibling packages' ruff.toml shape (select ALL + curated
+# ignores); the Mojo sources are not linted by ruff.
+target-version = "py311"
+
+[lint]
+select = ["ALL"]
+ignore = [
+  "COM812", # conflicts with the formatter
+  "D203",   # conflicts with D211
+  "D213",   # conflicts with D212
+  "CPY001", # no per-file copyright headers
+  "D",      # docstring style not enforced here
+  "E501",   # the formatter owns line length
+]
+
+[lint.per-file-ignores]
+# Pytest substrate: asserts are the test mechanism (S101), fixtures like
+# tmp_path keep unannotated signatures (ANN), literal counts are the
+# expected sample.csv values (PLR2004). Same carve-out as sibling tests.
+"tests/**" = [
+  "S101",
+  "ANN",
+  "PLR2004",
+  "PLC0415",
+] # PLC0415: quixote import stays lazy so collection works without the source build
+# convert.py raises ValueError with interpolated, user-facing CLI messages
+# (column names, paths); the message text is the interface the Mojo CLI
+# surfaces, so EM102/TRY003's constant-message style does not apply.
+"python/csv2vortex/convert.py" = [
+  "EM102",
+  "TRY003",
+  "PLC0415",
+] # PLC0415: quixote import stays lazy so a missing build gets the curated error

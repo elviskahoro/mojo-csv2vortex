@@ -18,7 +18,7 @@ jobs:
     runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Install pinned pixi + deps, run tests
         run: |
           set -euo pipefail
@@ -39,7 +39,7 @@ jobs:
     runs-on: depot-ubuntu-24.04-16
     timeout-minutes: 180
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Build Quixote with Vortex, run round-trip + CLI end to end
         run: |
           set -euo pipefail
