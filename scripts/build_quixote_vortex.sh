@@ -10,6 +10,9 @@
 # Hosts: Linux x86-64 (verified by Quixote) and macOS Apple Silicon
 # (CMake accepts; Quixote's own testing there is still open). Not Windows.
 # Requires: git, cmake, ninja, a C++20 compiler, uv, rustup.
+# Builds with QUIXOTE_DEVELOPER_MODE=OFF: the `dev` preset's developer mode
+# additionally requires ccache + mold and a 50 GiB-free workspace check,
+# none of which a CI/sandbox build needs.
 set -euo pipefail
 
 QUIXOTE_REF="${QUIXOTE_REF:-ad84d95a4bfcca24ed0cfe4b2b0827e55d0d3e87}"
@@ -54,6 +57,7 @@ UV_PYTHON_INSTALL_DIR="$PWD/prefix/python" \
   uv sync --managed-python --locked --no-install-project --group dev --group interop
 
 cmake --preset dev \
+  -DQUIXOTE_DEVELOPER_MODE=OFF \
   -DQUIXOTE_BUILD_VORTEX=ON \
   -DQUIXOTE_VORTEX_SOURCE="$VORTEX_SRC"
 cmake --build --preset dev

@@ -27,7 +27,6 @@ from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.csv  # noqa: F401  (pa.csv submodule)
-import quixote as qe
 
 _BUILD_HINT = (
     "Quixote was built without Vortex support. Build it from source with "
@@ -71,14 +70,27 @@ def convert_csv(input_path: str, tmp_output_path: str) -> dict:
     _reject_unsupported(table.schema)
 
     try:
+        import quixote as qe
+    except ImportError as e:
+        raise ValueError(f"{_BUILD_HINT} (quixote is not importable: {e})") from e
+
+    try:
         qe.from_arrow(table).sink_vortex(tmp_output_path, overwrite=True)
     except NotImplementedError as e:
         raise ValueError(f"{_BUILD_HINT} ({e})") from e
+    except Exception as e:
+        raise ValueError(
+            f"failed to write Vortex file {tmp_output_path}: {e}"
+        ) from e
 
     try:
         back = qe.scan_vortex(tmp_output_path).to_arrow()
     except NotImplementedError as e:
         raise ValueError(f"{_BUILD_HINT} ({e})") from e
+    except Exception as e:
+        raise ValueError(
+            f"failed to read back Vortex file {tmp_output_path}: {e}"
+        ) from e
 
     if back.num_rows != table.num_rows:
         raise ValueError(

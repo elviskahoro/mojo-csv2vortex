@@ -29,6 +29,11 @@ back to local builds or another workspace.
   write + `scan_vortex` read-back verification.
 - `scripts/build_quixote_vortex.sh` — pinned source build of Quixote with
   Vortex 0.93.0 / Rust 1.99.1. Heavy; run on RWX Linux, not a laptop loop.
+  Builds with `-DQUIXOTE_DEVELOPER_MODE=OFF` (the `dev` preset otherwise
+  requires ccache + mold + 50 GiB free for its workspace check).
+- `.rwx/ci.yml` — fast suite + heavy `quixote-roundtrip` task (this build,
+  round-trip test enabled, CLI end-to-end). Standalone-repo clone layout
+  like mojo-kson; reaches upstream via `scripts/subtree.sh push`.
 
 ## Gotchas
 
@@ -39,4 +44,6 @@ back to local builds or another workspace.
   path without re-deciding the integration question in issue #61.
 - The Mojo binary embeds the pixi environment's Python: the Quixote module
   must be installed into that same environment (the build script does).
+  Run the binary via `pixi run csv2vortex ...`; bare execution outside the
+  pixi env crashes (`PyRun_SimpleString` not found).
 - Format Mojo with `mojo format -l 88` (`pixi run format`), in the sandbox.
