@@ -42,4 +42,10 @@ Standard monorepo setup via `scripts/scaffold-mojo/` (canonical prompt at monore
 
 `rwx run` of the generated pipelines clones the standalone upstream repo, so verify pre-push in the sandbox (monorepo clone) and let the pipelines run for real on upstream after `scripts/subtree.sh push mojo-csv2vortex`.
 
-- **Format last, then commit (#81).** Any edit to a prettier-formatted file (`README.md`, `AGENTS.md`) after a fmt pass reintroduces the lint failure — it only surfaces upstream after graft/push, because the sandbox check ran before the edit. So for any change touching formatted files, `rwx sandbox exec -- trunk fmt --all` followed by `rwx sandbox exec -- trunk check --all` is the **last** step before committing: no docs edits after it. (During #76 adoption the gates section was added to this file after the last fmt pass; upstream `RWX: lint` failed on exactly that, fixed by re-running fmt in the sandbox and recommitting.)
+Run `trunk fmt --all` + `trunk check --all` in the sandbox as the **last** step before committing — a formatted-file edit made after the fmt pass (e.g. this section) otherwise surfaces only as an upstream `RWX: lint` failure (#81).
+
+Subtree sync loop (upstream `.rwx/sandbox.yml` is a standalone variant — clones the standalone repo, exec at root — while the subtree copy clones the monorepo; this one-file divergence is permanent, sibling pattern e.g. mojo-kson):
+
+1. After a push, restore the standalone variant upstream (one commit touching only `.rwx/sandbox.yml`).
+2. Before the next `subtree.sh push`, merge upstream back into the monorepo with `git merge -X subtree=packages/mojo-csv2vortex <upstream-main>` and restore the monorepo variant of `.rwx/sandbox.yml` in a follow-up commit (tree must end unchanged vs pre-merge).
+3. `scripts/subtree.sh push mojo-csv2vortex` then fast-forwards (verified 2027-01-01: plain `git subtree split` tip is a descendant of upstream main, differing only in `sandbox.yml`). If a push ever rejects non-fast-forward again, graft instead: `git commit-tree <HEAD:packages/mojo-csv2vortex-tree> -p <upstream-main>`, push that ref, then restore the standalone `sandbox.yml` upstream.
