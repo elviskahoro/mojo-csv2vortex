@@ -1,6 +1,6 @@
 # Cloud sandbox for fast, repeatable Mojo runs (RWX sandboxes).
-# Standalone repo: exec starts at the repo root:
-#   rwx sandbox exec -- bash -c 'pixi run test'
+# The sandbox clones the monorepo, so exec starts at the repo root:
+#   rwx sandbox exec -- bash -c 'cd packages/mojo-csv2vortex && pixi run test'
 #   rwx sandbox push                                   # sync local edits without running
 #   rwx sandbox stop                                   # tear down when finished
 # Local edits sync up before every exec and results sync back. The sandbox is
@@ -26,9 +26,11 @@ tasks:
     call: git/clone 2.5.0
     with:
       preserve-git-dir: true
-      repository: https://github.com/elviskahoro/mojo-csv2vortex.git
+      repository: https://github.com/elviskahoro/mojo-monorepo.git
       ref: ${{ init.commit-sha }}
       github-token: ${{ github.token }}
+      # monorepo has orphan gitlinks (mojo-agent vendor/*); init selectively
+      submodules: false
 
   - key: pixi
     tool-cache: mojo-csv2vortex-sandbox-pixi
@@ -59,9 +61,9 @@ tasks:
     tool-cache: mojo-csv2vortex-sandbox-pixi-install
     use: [code, pixi]
     filter:
-      - pixi.toml
-      - pixi.lock
-    run: pixi install --locked
+      - packages/mojo-csv2vortex/pixi.toml
+      - packages/mojo-csv2vortex/pixi.lock
+    run: cd packages/mojo-csv2vortex && pixi install --locked
 
   - key: sandbox
     tool-cache: mojo-csv2vortex-sandbox-sandbox
