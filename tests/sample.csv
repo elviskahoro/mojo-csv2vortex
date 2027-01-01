@@ -1,0 +1,5 @@
+region,amount,active,day
+east,120,true,2026-01-01
+west,75,false,2026-01-02
+east,30,true,2026-01-03
+west,200,true,2026-01-04
