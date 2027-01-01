@@ -71,6 +71,10 @@ ctest --preset dev -L vortex -E vortex_write --no-tests=error --output-on-failur
 # Install the Python module with the same Vortex settings, editable, into
 # this repo's pixi environment (the interpreter Mojo embeds).
 cd "$ROOT"
+# --no-build-isolation below needs Quixote's pinned build deps in the pixi
+# env first (versions from its pyproject build-system at $QUIXOTE_REF).
+pixi run uv pip install --python "$(pixi run python -c 'import sys; print(sys.executable)')" \
+  "scikit-build-core==1.1.1" "nanobind==3.1.0"
 pixi run uv pip install --python "$(pixi run python -c 'import sys; print(sys.executable)')" \
   --no-build-isolation --no-deps -e "$QUIXOTE_SRC" \
   -C cmake.define.QUIXOTE_BUILD_VORTEX=ON \
