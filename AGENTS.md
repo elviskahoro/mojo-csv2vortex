@@ -47,3 +47,10 @@ back to local builds or another workspace.
   Run the binary via `pixi run csv2vortex ...`; bare execution outside the
   pixi env crashes (`PyRun_SimpleString` not found).
 - Format Mojo with `mojo format -l 88` (`pixi run format`), in the sandbox.
+- Roborev (`rwx run .rwx/roborev.yml --wait`) must be dispatched from a
+  standalone clone, not the monorepo subtree: `init.ref` is the local HEAD
+  sha, which the pipeline clones from the standalone repo, and a monorepo
+  sha does not exist there. To review a delta that already landed on
+  standalone `main`, push a throwaway probe commit (tree = main's tree,
+  parent = the last reviewed base) as a branch, dispatch from a clone of
+  it, then delete the branch (#77).
