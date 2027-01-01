@@ -1,8 +1,7 @@
 """Argument parsing for csv2vortex. Pure and unit-testable (no I/O, no Python)."""
 
 
-@value
-struct Options(Movable):
+struct Options(Copyable, Movable):
     var input: String
     var output: String
     var overwrite: Bool

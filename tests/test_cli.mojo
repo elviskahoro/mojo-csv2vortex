@@ -54,6 +54,4 @@ def test_tmp_path() raises:
 
 
 def main() raises:
-    TestSuite[
-        test_basic, test_overwrite_positions, test_errors, test_tmp_path
-    ]().run()
+    TestSuite.discover_tests[__functions_in_module()]().run()
