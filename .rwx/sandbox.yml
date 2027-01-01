@@ -61,7 +61,7 @@ tasks:
     filter:
       - pixi.toml
       - pixi.lock
-    run: pixi install --locked
+    run: pixi install
 
   - key: sandbox
     tool-cache: mojo-csv2vortex-sandbox-sandbox
