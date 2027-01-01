@@ -32,38 +32,12 @@ Auth: `rwx whoami` must show Organization: elviskahoro. Tokens arrive as `RWX_AC
 
 ## Lint / type-check gates (scaffold-mojo adoption, #76)
 
-Standard monorepo setup via `scripts/scaffold-mojo/` (canonical prompt at
-monorepo root `scripts/scaffold-mojo/prompt.md`):
+Standard monorepo setup via `scripts/scaffold-mojo/` (canonical prompt at monorepo root `scripts/scaffold-mojo/prompt.md`):
 
-- `.trunk/trunk.yaml` — mojo-check (entry points
-  `tests/test_*.mojo:cmd/*/main.mojo`, package alias
-  `csv2vortex=${workspace}/src` as in `scripts/build.sh`), ruff, tach, and
-  the oss-linter-trunk baseline set. `merge.required_statuses`:
-  `RWX: lint`, `RWX: tach-external` (posted by `.rwx/trunk-check.yml`).
-- `.rwx/mojo-check.yml` — blocking Mojo type-check; `.rwx/trunk-check.yml`
-  — full Trunk lint + tach-external task; `.rwx/pyrefly.yml` — manual
-  synced-venv pyrefly (`rwx run .rwx/pyrefly.yml --wait`). No
-  kernel-browser pipeline: this package has no browser tests.
-- `pyproject.toml` + `uv.lock` at the package **root** — the uv lint
-  project (pyarrow runtime dep; dev group pins `pyrefly==1.3.1`,
-  `pyright==1.1.414`, `tach==0.35.3`, matching `.trunk/trunk.yaml` — bump
-  both sides together; `[tool.uv] exclude-newer` is a deliberate cooldown).
-  Root placement is load-bearing: a `pyproject.toml` in `python/` makes
-  tach treat that subdir as a separate project and drop its imports as
-  non-first-party. Runtime stays pixi (`pixi.toml`); this project only
-  syncs the lint venv. Quixote is deliberately not a uv dep (source-built
-  with Vortex into the pixi env) — pyrefly warns on its lazy import
-  (`missing-import = "warn"`), tach excludes it under `[external]`.
-- `tach.toml` at the root — strict default-deny graph: `csv2vortex`
-  (core, external `pyarrow`) and `python.test_convert` (entrypoints,
-  depends on `csv2vortex`; interface exposes `convert_csv`). tach only
-  sees top-level imports, so the test imports `convert_csv` at module
-  level (safe: `convert.py` imports quixote lazily). Run from the package
-  root: `uv run --frozen tach check`.
-- `ruff.toml` at the root — select ALL with curated ignores; per-file
-  carve-outs for `tests/**` and for `convert.py`'s user-facing
-  `ValueError` messages / lazy quixote import (see comments there).
+- `.trunk/trunk.yaml` — mojo-check (entry points `tests/test_*.mojo:cmd/*/main.mojo`, package alias `csv2vortex=${workspace}/src` as in `scripts/build.sh`), ruff, tach, and the oss-linter-trunk baseline set. `merge.required_statuses`: `RWX: lint`, `RWX: tach-external` (posted by `.rwx/trunk-check.yml`).
+- `.rwx/mojo-check.yml` — blocking Mojo type-check; `.rwx/trunk-check.yml` — full Trunk lint + tach-external task; `.rwx/pyrefly.yml` — manual synced-venv pyrefly (`rwx run .rwx/pyrefly.yml --wait`). No kernel-browser pipeline: this package has no browser tests.
+- `pyproject.toml` + `uv.lock` at the package **root** — the uv lint project (pyarrow runtime dep; dev group pins `pyrefly==1.3.1`, `pyright==1.1.414`, `tach==0.35.3`, matching `.trunk/trunk.yaml` — bump both sides together; `[tool.uv] exclude-newer` is a deliberate cooldown). Root placement is load-bearing: a `pyproject.toml` in `python/` makes tach treat that subdir as a separate project and drop its imports as non-first-party. Runtime stays pixi (`pixi.toml`); this project only syncs the lint venv. Quixote is deliberately not a uv dep (source-built with Vortex into the pixi env) — pyrefly warns on its lazy import (`missing-import = "warn"`), tach excludes it under `[external]`.
+- `tach.toml` at the root — strict default-deny graph: `csv2vortex` (core, external `pyarrow`) and `python.test_convert` (entrypoints, depends on `csv2vortex`; interface exposes `convert_csv`). tach only sees top-level imports, so the test imports `convert_csv` at module level (safe: `convert.py` imports quixote lazily). Run from the package root: `uv run --frozen tach check`.
+- `ruff.toml` at the root — select ALL with curated ignores; per-file carve-outs for `tests/**` and for `convert.py`'s user-facing `ValueError` messages / lazy quixote import (see comments there).
 
-`rwx run` of the generated pipelines clones the standalone upstream repo,
-so verify pre-push in the sandbox (monorepo clone) and let the pipelines
-run for real on upstream after `scripts/subtree.sh push mojo-csv2vortex`.
+`rwx run` of the generated pipelines clones the standalone upstream repo, so verify pre-push in the sandbox (monorepo clone) and let the pipelines run for real on upstream after `scripts/subtree.sh push mojo-csv2vortex`.
