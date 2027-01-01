@@ -26,6 +26,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pyarrow as pa
+import pyarrow.csv  # noqa: F401  (pa.csv submodule)
 import quixote as qe
 
 _BUILD_HINT = (
