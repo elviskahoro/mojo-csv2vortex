@@ -32,12 +32,8 @@ def test_basic() raises:
 
 
 def test_overwrite_positions() raises:
-    assert_true(
-        parse_args(_list("--overwrite", "in.csv", "out.vortex")).overwrite
-    )
-    assert_true(
-        parse_args(_list("in.csv", "out.vortex", "--overwrite")).overwrite
-    )
+    assert_true(parse_args(_list("--overwrite", "in.csv", "out.vortex")).overwrite)
+    assert_true(parse_args(_list("in.csv", "out.vortex", "--overwrite")).overwrite)
 
 
 def test_errors() raises:
