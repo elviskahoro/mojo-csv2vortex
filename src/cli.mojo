@@ -6,6 +6,11 @@ struct Options(Copyable, Movable):
     var output: String
     var overwrite: Bool
 
+    def __init__(out self, input: String, output: String, overwrite: Bool):
+        self.input = input^
+        self.output = output^
+        self.overwrite = overwrite
+
 
 def usage() -> String:
     return (
@@ -30,7 +35,7 @@ def parse_args(args: List[String]) raises -> Options:
             overwrite = True
         elif arg == "-h" or arg == "--help":
             raise Error(usage())
-        elif arg.startswith("-") and len(arg) > 1:
+        elif arg.startswith("-") and arg.byte_length() > 1:
             raise Error("unknown flag: " + arg + "\n" + usage())
         elif input == "":
             input = arg^
