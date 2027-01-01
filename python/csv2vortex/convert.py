@@ -24,9 +24,11 @@ without Vortex support"), which we re-raise with build instructions.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pyarrow as pa
-import pyarrow.csv  # noqa: F401  (pa.csv submodule)
+from pyarrow import csv
+from pyarrow.lib import ArrowInvalid
 
 _BUILD_HINT = (
     "Quixote was built without Vortex support. Build it from source with "
@@ -42,16 +44,16 @@ def _reject_unsupported(schema: pa.Schema) -> None:
             raise ValueError(
                 f"column {field.name!r}: nested type {t} is not supported by "
                 "the Vortex writer (struct/list/map with string or binary "
-                "values are refused); CSV input should not produce this"
+                "values are refused); CSV input should not produce this",
             )
         if pa.types.is_large_string(t) or pa.types.is_large_binary(t):
             raise ValueError(
                 f"column {field.name!r}: large type {t} reads back as its "
-                "non-Large form from Vortex; convert the column first"
+                "non-Large form from Vortex; convert the column first",
             )
 
 
-def convert_csv(input_path: str, tmp_output_path: str) -> dict:
+def convert_csv(input_path: str, tmp_output_path: str) -> dict[str, Any]:
     """Convert CSV at `input_path` to Vortex at `tmp_output_path`.
 
     Returns {"rows": N, "columns": [...]} from a read-back of the written
@@ -63,8 +65,8 @@ def convert_csv(input_path: str, tmp_output_path: str) -> dict:
         raise ValueError(f"input CSV not found: {input_path}")
 
     try:
-        table = pa.csv.read_csv(src)
-    except pa.lib.ArrowInvalid as e:
+        table = csv.read_csv(src)
+    except ArrowInvalid as e:
         raise ValueError(f"failed to parse CSV {input_path}: {e}") from e
 
     _reject_unsupported(table.schema)
@@ -80,7 +82,7 @@ def convert_csv(input_path: str, tmp_output_path: str) -> dict:
         raise ValueError(f"{_BUILD_HINT} ({e})") from e
     except Exception as e:
         raise ValueError(
-            f"failed to write Vortex file {tmp_output_path}: {e}"
+            f"failed to write Vortex file {tmp_output_path}: {e}",
         ) from e
 
     try:
@@ -89,17 +91,17 @@ def convert_csv(input_path: str, tmp_output_path: str) -> dict:
         raise ValueError(f"{_BUILD_HINT} ({e})") from e
     except Exception as e:
         raise ValueError(
-            f"failed to read back Vortex file {tmp_output_path}: {e}"
+            f"failed to read back Vortex file {tmp_output_path}: {e}",
         ) from e
 
     if back.num_rows != table.num_rows:
         raise ValueError(
             f"round-trip row count mismatch: wrote {table.num_rows} rows, "
-            f"read back {back.num_rows}"
+            f"read back {back.num_rows}",
         )
     if [f.name for f in back.schema] != [f.name for f in table.schema]:
         raise ValueError(
             f"round-trip schema mismatch: wrote {[f.name for f in table.schema]}, "
-            f"read back {[f.name for f in back.schema]}"
+            f"read back {[f.name for f in back.schema]}",
         )
     return {"rows": back.num_rows, "columns": [f.name for f in back.schema]}
