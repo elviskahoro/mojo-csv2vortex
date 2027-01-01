@@ -41,3 +41,5 @@ Standard monorepo setup via `scripts/scaffold-mojo/` (canonical prompt at monore
 - `ruff.toml` at the root — select ALL with curated ignores; per-file carve-outs for `tests/**` and for `convert.py`'s user-facing `ValueError` messages / lazy quixote import (see comments there).
 
 `rwx run` of the generated pipelines clones the standalone upstream repo, so verify pre-push in the sandbox (monorepo clone) and let the pipelines run for real on upstream after `scripts/subtree.sh push mojo-csv2vortex`.
+
+- **Format last, then commit (#81).** Any edit to a prettier-formatted file (`README.md`, `AGENTS.md`) after a fmt pass reintroduces the lint failure — it only surfaces upstream after graft/push, because the sandbox check ran before the edit. So for any change touching formatted files, `rwx sandbox exec -- trunk fmt --all` followed by `rwx sandbox exec -- trunk check --all` is the **last** step before committing: no docs edits after it. (During #76 adoption the gates section was added to this file after the last fmt pass; upstream `RWX: lint` failed on exactly that, fixed by re-running fmt in the sandbox and recommitting.)
