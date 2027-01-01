@@ -8,8 +8,14 @@ Tracks [elviskahoro/mojo-monorepo#61](https://github.com/elviskahoro/mojo-monore
 ## Usage
 
 ```sh
-csv2vortex [--overwrite] <input.csv> <output.vortex>
+pixi run build          # once, after the Quixote build below
+pixi run csv2vortex [--overwrite] <input.csv> <output.vortex>
 ```
+
+Run it under `pixi run`: the binary's embedded Python is the pixi
+environment's interpreter (running the bare binary outside it crashes in
+the Python C-API). Exit codes: `0` success/help, `2` usage error,
+`1` conversion/file error.
 
 - Output is written to `<output>.tmp.vortex` in the same directory and
   renamed into place only after the write and a read-back check succeed.
