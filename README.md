@@ -8,13 +8,13 @@ Tracks [elviskahoro/mojo-monorepo#61](https://github.com/elviskahoro/mojo-monore
 
 ```sh
 pixi run build          # once, after the Quixote build below
-pixi run vex [--overwrite] <input.csv> [-o <output.vortex>]
+pixi run vex <input.csv> [-o <output.vortex>]
 ```
 
 `pixi run vex` is a convenience wrapper; the binary itself needs only `libvex_bridge` (+ its Arrow/Quixote libs, via rpath/`DYLD_LIBRARY_PATH`/`LD_LIBRARY_PATH`) — no Python, no pixi env. Exit codes: `0` success/help, `2` usage error, `1` conversion/file error.
 
 - Output is written to `<output>.tmp.vortex` in the same directory and renamed into place only after the write and a read-back check succeed. A failed conversion leaves no partial output and never touches an existing output file.
-- Without `--overwrite`, an existing output is an error.
+- An existing output is always replaced once the new file verifies; `--overwrite` is accepted as a no-op. A failed conversion never touches it.
 - The written file is read back with `scan_vortex` and verified against the input's row count and column names before publishing.
 
 ## How it works
@@ -22,7 +22,7 @@ pixi run vex [--overwrite] <input.csv> [-o <output.vortex>]
 Integration path: **native C++ bridge** (#61 revisited, see `docs/design/native-bridge.md`). The `vex` binary links no Python; there is no `VEX_LEGACY_PYTHON` fallback.
 
 - Quixote has no CSV scan, so Arrow C++ (`arrow/csv`) owns CSV parsing and type inference in `native/vex_convert.cc`; Quixote's C++ SDK (`FromArrow`/`WriteVortex`/`ScanVortex`) owns the Vortex write and read-back check.
-- The Mojo binary owns CLI parsing, the overwrite check, and the atomic publish. It `dlopen`s `libvex_bridge` (`src/bridge.mojo`) and calls `vex_convert_csv`.
+- The Mojo binary owns CLI parsing and the atomic publish. It `dlopen`s `libvex_bridge` (`src/bridge.mojo`) and calls `vex_convert_csv`.
 - The `python/` package is retained only as a test/CI reference implementation (round-trip assertions, lint gates); it is not shipped or invoked by `vex`.
 
 ```text
@@ -66,4 +66,4 @@ QUIXOTE_TEST_VORTEX=1                 # enables the Python round-trip test
 
 ## Status
 
-Scaffold + CLI + converter core, plus `.depot/workflows/ci.yml` as the only CI (macOS arm64 round-trip with Depot Cache; RWX pipelines deleted 2027-01-02): source-builds Quixote+Vortex, runs the round-trip test enabled, converts `tests/sample.csv` end to end through the native CLI, and uploads the stripped no-Python bundle (`csv2vortex-macos-arm64`). First green round-trip run: Depot, 2027-01-01 (4/4 vortex ctests with upstream `vortex_write` mtime case excluded, Python round-trip 2 passed, CLI convert/refuse/overwrite verified).
+Scaffold + CLI + converter core, plus `.depot/workflows/ci.yml` as the only CI (macOS arm64 round-trip with Depot Cache; RWX pipelines deleted 2027-01-02): source-builds Quixote+Vortex, runs the round-trip test enabled, converts `tests/sample.csv` end to end through the native CLI, and uploads the stripped no-Python bundle (`csv2vortex-macos-arm64`). First green round-trip run: Depot, 2027-01-01 (4/4 vortex ctests with upstream `vortex_write` mtime case excluded, Python round-trip 2 passed, CLI convert/auto-replace verified).

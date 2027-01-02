@@ -17,9 +17,9 @@ struct Options(Copyable, Movable):
 
 def usage() -> String:
     return (
-        "usage: " + cli_prog() + " [--overwrite] <input.csv> [-o <output.vortex>]\n"
+        "usage: " + cli_prog() + " <input.csv> [-o <output.vortex>]\n"
         "  -o, --output  output path (default: input path with .vortex extension)\n"
-        "  --overwrite   replace the output file if it already exists\n"
+        "  --overwrite   accepted for compatibility (existing output is always replaced)\n"
         "  -h, --help    show this help"
     )
 

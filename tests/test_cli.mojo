@@ -67,7 +67,7 @@ def test_errors() raises:
 def test_tmp_path() raises:
     assert_equal(default_output_path("dir/in.csv"), "dir/in.vortex")
     assert_equal(tmp_output_path("dir/out.vortex"), "dir/out.vortex.tmp.vortex")
-    assert_true(cli_prog() + " [--overwrite]" in usage())
+    assert_true(cli_prog() + " <input.csv>" in usage())
 
 
 def main() raises:

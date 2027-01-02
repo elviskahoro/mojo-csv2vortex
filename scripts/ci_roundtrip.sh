@@ -14,8 +14,6 @@ QUIXOTE_TEST_VORTEX=1 pixi run test
 pixi run build
 pixi run vex tests/sample.csv -o /tmp/sample.vortex
 pixi run python -c 'import quixote as qe; t = qe.scan_vortex("/tmp/sample.vortex").to_arrow(); assert t.num_rows == 4, t.num_rows; assert [f.name for f in t.schema] == ["region", "amount", "active", "day"]; print("round-trip ok:", t.num_rows, "rows")'
-if pixi run vex tests/sample.csv -o /tmp/sample.vortex; then
-	echo "expected refusal without --overwrite" >&2
-	exit 1
-fi
+# Existing output is always replaced (verified temp-then-rename), no flag needed.
+pixi run vex tests/sample.csv -o /tmp/sample.vortex
 pixi run vex --overwrite tests/sample.csv -o /tmp/sample.vortex

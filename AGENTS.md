@@ -21,7 +21,7 @@ depot ci logs <job-id>                                                          
 
 ## Layout
 
-- `cmd/csv2vortex/main.mojo` — CLI: overwrite check, temp path, atomic publish.
+- `cmd/csv2vortex/main.mojo` — CLI: temp path, atomic publish (existing output always replaced after verification; `--overwrite` is a no-op).
 - `src/cli.mojo` — pure arg parsing (unit-tested, no I/O).
 - `src/bridge.mojo` — `dlopen` `libvex_bridge`, call `vex_convert_csv`. (The old `src/convert.mojo` Python bridge is deleted; the binary links no Python.)
 - `python/csv2vortex/convert.py` — PyArrow CSV read + Quixote `sink_vortex` write + `scan_vortex` read-back verification.

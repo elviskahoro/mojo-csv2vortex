@@ -1,10 +1,12 @@
 """Csv2vortex: convert a CSV file to a Vortex file.
 
-    vex [--overwrite] <input.csv> [-o <output.vortex>]
+    vex <input.csv> [-o <output.vortex>]
 
 The output is written to `<output>.tmp.vortex` first and renamed into place
 only on success, so a failed conversion never leaves a partial output and
-never touches an existing one. Vortex writes are themselves atomic
+never touches an existing one. An existing output is always replaced on
+success (the conversion is verified before the rename); `--overwrite` is
+accepted as a no-op for compatibility. Vortex writes are themselves atomic
 (Quixote publishes only after the footer is written); the temp+rename here
 keeps that guarantee at the CLI level regardless of writer internals.
 
@@ -45,12 +47,6 @@ def _rename(src: String, dst: String) raises:
 def _run(opts: Options, lib: OwnedDLHandle) raises:
     if not _exists(opts.input):
         raise Error(cli_prog() + ": input not found: " + opts.input)
-    if _exists(opts.output) and not opts.overwrite:
-        raise Error(
-            cli_prog() + ": output already exists (pass --overwrite to replace): "
-            + opts.output
-        )
-
     var tmp = tmp_output_path(opts.output)
     try:
         convert_csv_native(lib, opts.input, tmp, True)
