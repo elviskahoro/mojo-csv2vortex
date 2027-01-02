@@ -86,7 +86,12 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export DYLD_LIBRARY_PATH="${ROOT}/bundle/lib:${DYLD_LIBRARY_PATH-}"
 export LD_LIBRARY_PATH="${ROOT}/bundle/lib:${LD_LIBRARY_PATH-}"
-exec "${ROOT}/build/csv2vortex-bin" "$@"
+# Tarball layout: bundle/build/<bin> + bundle/lib; dev layout: build/<bin>.
+if [[ -x "${ROOT}/bundle/build/csv2vortex-bin" ]]; then
+	exec "${ROOT}/bundle/build/csv2vortex-bin" "$@"
+else
+	exec "${ROOT}/build/csv2vortex-bin" "$@"
+fi
 EOF
 chmod +x run-vex.sh
 ln -sf run-vex.sh run-vortex-csv.sh
