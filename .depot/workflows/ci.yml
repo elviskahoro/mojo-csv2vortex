@@ -1,4 +1,5 @@
-# Depot CI for elviskahoro/mojo-csv2vortex (mirrors CircleCI + .rwx/ci.yml).
+# Depot CI for elviskahoro/mojo-csv2vortex: macOS arm64 gate only.
+# Linux runs on RWX (.rwx/ci.yml, cached quixote-build task); no Linux jobs here.
 # Shared scripts: packages/mojo-csv2vortex/scripts/ci_*.sh
 #   depot ci run --workflow packages/mojo-csv2vortex/.depot/workflows/ci.yml [-f]
 name: csv2vortex-ci
@@ -13,64 +14,6 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: fast suite
-    runs-on: depot-ubuntu-24.04-4
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - name: Fast suite
-        run: |
-          set -euo pipefail
-          sudo apt-get update -qq && sudo apt-get install -y -qq build-essential git
-          if [[ -f packages/mojo-csv2vortex/pixi.toml ]]; then d=packages/mojo-csv2vortex/scripts; else d=scripts; fi
-          bash "${d}/ci_fast_test.sh"
-
-  roundtrip:
-    name: quixote+vortex round-trip
-    runs-on: depot-ubuntu-24.04-16
-    timeout-minutes: 180
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      # Depot Cache (actions/cache backend on Depot runners): restore the
-      # Quixote+Vortex source-build tree (clones, rustup/cargo, CMake build
-      # dirs, SDK, native bridge) and the pixi env. Keyed on every build
-      # input; restore-keys falls back to the previous layer so a miss
-      # resumes incrementally (ninja/cargo) instead of rebuilding cold.
-      # Both layouts listed: standalone root and monorepo packages/ prefix.
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: |
-            build/quixote-vortex
-            build/quixote-sdk
-            build/native
-            build/libvex_bridge.so
-            build/libvex_bridge.dylib
-            packages/mojo-csv2vortex/build/quixote-vortex
-            packages/mojo-csv2vortex/build/quixote-sdk
-            packages/mojo-csv2vortex/build/native
-            packages/mojo-csv2vortex/build/libvex_bridge.so
-            packages/mojo-csv2vortex/build/libvex_bridge.dylib
-            .pixi
-            packages/mojo-csv2vortex/.pixi
-          key: ${{ runner.os }}-${{ runner.arch }}-quixote-vortex-${{ hashFiles('**/pixi.lock', '**/scripts/build_quixote_vortex.sh', '**/scripts/build_native_bridge.sh', '**/native/CMakeLists.txt', '**/native/vex_convert.cc', '**/native/vex_capi.h') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-quixote-vortex-
-      - name: Native round-trip + CLI
-        run: |
-          set -euo pipefail
-          sudo apt-get update -qq && sudo apt-get install -y -qq build-essential git cmake ninja-build
-          if [[ -f packages/mojo-csv2vortex/pixi.toml ]]; then d=packages/mojo-csv2vortex/scripts; else d=scripts; fi
-          bash "${d}/ci_roundtrip.sh"
-      - name: Bundle portable tree (linux x86_64)
-        run: |
-          if [[ -f packages/mojo-csv2vortex/pixi.toml ]]; then d=packages/mojo-csv2vortex/scripts; else d=scripts; fi
-          bash "${d}/ci_bundle_linux.sh"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: csv2vortex-linux-x86_64
-          path: /tmp/csv2vortex-linux-x86_64.tar.gz
-
   roundtrip-macos:
     name: quixote+vortex round-trip (macos arm64)
     runs-on: depot-macos-15
