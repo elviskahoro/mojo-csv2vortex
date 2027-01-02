@@ -30,10 +30,25 @@ esac
 if ! ls "${LIBDIR}"/${pattern} >/dev/null 2>&1; then
 	LIBDIR="$(pixi run python -c 'import sys; print(sys.prefix + "/lib")')"
 fi
-for src in "${LIBDIR}"/${pattern}; do
-	[[ -f "${src}" ]] || continue
-	cp -fL "${src}" "bundle/lib/$(basename "${src}")"
-done
+# Copy ONLY the libarrow libvex_bridge actually links (by install name).
+# A glob copies libarrow_python/flight/acero variants too — bloat, and
+# libarrow_python itself links CPython.
+BRIDGE="build/libvex_bridge.dylib"
+[[ -f "${BRIDGE}" ]] || BRIDGE="build/libvex_bridge.so"
+if [[ "$(uname -s)" == Darwin ]]; then
+	NEED="$(otool -L "${BRIDGE}" | awk 'NR>1 {print $1}' | grep -i libarrow | head -1 | xargs basename)"
+else
+	NEED="$(ldd "${BRIDGE}" | awk '/libarrow/ {print $3}' | head -1 | xargs -r basename)"
+fi
+if [[ -n "${NEED}" && -f "${LIBDIR}/${NEED}" ]]; then
+	cp -fL "${LIBDIR}/${NEED}" "bundle/lib/${NEED}"
+else
+	for src in "${LIBDIR}"/libarrow.[0-9]*; do
+		[[ -f "${src}" ]] || continue
+		cp -fL "${src}" "bundle/lib/$(basename "${src}")"
+		break
+	done
+fi
 
 # Ship stripped copies only: the tarball is the Mojo binary + native libs
 # (libvex_bridge, libarrow, Quixote/Vortex FFI) — no CPython, no pixi env,
