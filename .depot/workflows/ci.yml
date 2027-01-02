@@ -16,6 +16,11 @@ permissions:
 jobs:
   roundtrip-macos:
     name: quixote+vortex round-trip (macos arm64)
+    # Only one run at a time per ref: a new push cancels the superseded
+    # cold build instead of stacking duplicates.
+    concurrency:
+      group: csv2vortex-roundtrip-macos-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: depot-macos-15
     timeout-minutes: 180
     steps:
