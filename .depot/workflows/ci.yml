@@ -31,7 +31,11 @@ jobs:
       # input; restore-keys falls back to the previous layer so a miss
       # resumes incrementally (ninja/cargo) instead of rebuilding cold.
       # Both layouts listed: standalone root and monorepo packages/ prefix.
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      # Explicit restore/save pair: the combined action's post-step save
+      # did not run on the failed fc1e48d7 job (no save lines in log, next
+      # run cold-missed), so save runs under if: always() to bank the
+      # incremental build tree even when a later step fails.
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             build/quixote-vortex
@@ -64,3 +68,20 @@ jobs:
         with:
           name: csv2vortex-macos-arm64
           path: /tmp/csv2vortex-macos-arm64.tar.gz
+      - if: always()
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            build/quixote-vortex
+            build/quixote-sdk
+            build/native
+            build/libvex_bridge.so
+            build/libvex_bridge.dylib
+            packages/mojo-csv2vortex/build/quixote-vortex
+            packages/mojo-csv2vortex/build/quixote-sdk
+            packages/mojo-csv2vortex/build/native
+            packages/mojo-csv2vortex/build/libvex_bridge.so
+            packages/mojo-csv2vortex/build/libvex_bridge.dylib
+            .pixi
+            packages/mojo-csv2vortex/.pixi
+          key: ${{ runner.os }}-${{ runner.arch }}-quixote-vortex-${{ hashFiles('**/pixi.lock', '**/scripts/build_quixote_vortex.sh', '**/scripts/build_native_bridge.sh', '**/native/CMakeLists.txt', '**/native/vex_convert.cc', '**/native/vex_capi.h') }}
