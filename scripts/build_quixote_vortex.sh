@@ -82,6 +82,12 @@ SDK="${ROOT}/build/quixote-sdk"
 ARROW_DIR="${QUIXOTE_SRC}/tests/qualification/pyarrow"
 cd "${ROOT}"
 PIXIPY="$(pixi run python -c 'import sys; print(sys.executable)')"
+# The dev preset configure below pins Python_EXECUTABLE to the pixi python
+# and probes it for nanobind (CMakeLists execute_process), so Quixote's
+# pinned build deps must land in the pixi env BEFORE configure — installing
+# them only for the later pip build fails with "No module named nanobind".
+pixi run uv pip install --python "${PIXIPY}" \
+	"scikit-build-core==1.1.1" "nanobind==3.1.0"
 cd "${QUIXOTE_SRC}"
 
 cmake --preset dev \
@@ -108,9 +114,8 @@ fi
 # this repo's pixi environment (still used for tests/CI verification; the vex binary itself is native-only).
 cd "${ROOT}"
 # --no-build-isolation below needs Quixote's pinned build deps in the pixi
-# env first (versions from its pyproject build-system at $QUIXOTE_REF).
-pixi run uv pip install --python "${PIXIPY}" \
-	"scikit-build-core==1.1.1" "nanobind==3.1.0"
+# env (versions from its pyproject build-system at $QUIXOTE_REF); installed
+# above, before the CMake configure that also probes for them.
 QUIXOTE_PIP_CMAKE=(
 	-C cmake.define.QUIXOTE_BUILD_VORTEX=ON
 	-C cmake.define.QUIXOTE_VORTEX_SOURCE="${VORTEX_SRC}"
