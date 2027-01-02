@@ -67,6 +67,13 @@ cp -f build/csv2vortex-bin bundle/build/csv2vortex-bin
 for f in bundle/build/csv2vortex-bin bundle/lib/libvex_bridge.* bundle/lib/libarrow.*; do
 	[[ -f "${f}" ]] && strip "${f}" 2>/dev/null || true
 done
+# Stripping arm64 binaries removes the signature; a stock macOS kills
+# unsigned arm64 code with SIGKILL. Re-sign ad-hoc after stripping.
+if [[ "$(uname -s)" == Darwin ]]; then
+	for f in bundle/build/csv2vortex-bin bundle/lib/*; do
+		[[ -f "${f}" ]] && codesign -s - -f "${f}" 2>/dev/null || true
+	done
+fi
 
 # Copy every remaining @rpath dependency of the binary and shipped libs,
 # transitively (libKGENCompilerRTShared itself needs
@@ -92,6 +99,9 @@ for _ in 1 2 3 4 5 6 7 8; do
 			if [[ ! -f "bundle/lib/${base}" && -f "${PREFIX_LIB}/${base}" ]]; then
 				cp -fL "${PREFIX_LIB}/${base}" "bundle/lib/${base}"
 				strip "bundle/lib/${base}" 2>/dev/null || true
+				if [[ "$(uname -s)" == Darwin ]]; then
+					codesign -s - -f "bundle/lib/${base}" 2>/dev/null || true
+				fi
 				echo "bundle rpath dep: ${PREFIX_LIB}/${base} -> bundle/lib/${base}"
 				copied=1
 			fi

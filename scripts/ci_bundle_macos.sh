@@ -12,6 +12,7 @@ fi
 echo "== bare bundle smoke test (no pixi/python env) =="
 SMOKE="$(mktemp -d)"
 tar -xzf "/tmp/csv2vortex-macos-arm64.tar.gz" -C "${SMOKE}"
-env -i PATH="/usr/bin:/bin" "${SMOKE}/run-vex.sh" "${PWD}/tests/sample.csv" -o "${SMOKE}/sample.vortex"
+SAMPLE="${PWD}/tests/sample.csv"
+(cd "${SMOKE}" && env -i PATH="/usr/bin:/bin" ./run-vex.sh "${SAMPLE}" -o "${SMOKE}/sample.vortex")
 test -s "${SMOKE}/sample.vortex" && echo "bare bundle convert ok"
 ls -lh /tmp/csv2vortex-macos-arm64.tar.gz

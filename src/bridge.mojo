@@ -41,6 +41,8 @@ def open_bridge(argv0: String) raises -> OwnedDLHandle:
     var cands = List[String]()
     cands.append(base + "/../build/" + lib)
     cands.append(base + "/build/" + lib)
+    cands.append(base + "/../lib/" + lib)
+    cands.append(base + "/lib/" + lib)
     cands.append(String("build/") + lib)
     for i in range(len(cands)):
         if _file_exists(cands[i]):
