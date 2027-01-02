@@ -1,6 +1,6 @@
 # mojo-csv2vortex
 
-CSV-to-Vortex converter written in Mojo, using [Quixote](https://quixote.sh) (C++20 Arrow query engine) for the Vortex write and PyArrow for CSV reading.
+CSV-to-Vortex converter: Mojo CLI + native `libvex_bridge` (Arrow C++ CSV read, [Quixote](https://quixote.sh) Vortex write). No Python at runtime.
 
 Tracks [elviskahoro/mojo-monorepo#61](https://github.com/elviskahoro/mojo-monorepo/issues/61).
 
@@ -8,10 +8,10 @@ Tracks [elviskahoro/mojo-monorepo#61](https://github.com/elviskahoro/mojo-monore
 
 ```sh
 pixi run build          # once, after the Quixote build below
-pixi run csv2vortex [--overwrite] <input.csv> <output.vortex>
+pixi run vex [--overwrite] <input.csv> [-o <output.vortex>]
 ```
 
-Run it under `pixi run`: the binary's embedded Python is the pixi environment's interpreter (running the bare binary outside it crashes in the Python C-API). Exit codes: `0` success/help, `2` usage error, `1` conversion/file error.
+`pixi run vex` is a convenience wrapper; the binary itself needs only `libvex_bridge` (+ its Arrow/Quixote libs, via rpath/`DYLD_LIBRARY_PATH`/`LD_LIBRARY_PATH`) — no Python, no pixi env. Exit codes: `0` success/help, `2` usage error, `1` conversion/file error.
 
 - Output is written to `<output>.tmp.vortex` in the same directory and renamed into place only after the write and a read-back check succeed. A failed conversion leaves no partial output and never touches an existing output file.
 - Without `--overwrite`, an existing output is an error.
@@ -19,23 +19,24 @@ Run it under `pixi run`: the binary's embedded Python is the pixi environment's 
 
 ## How it works
 
-Integration path chosen: **Python interop** (not C++ FFI).
+Integration path: **native C++ bridge** (#61 revisited, see `docs/design/native-bridge.md`). The `vex` binary links no Python; there is no `VEX_LEGACY_PYTHON` fallback.
 
-- Quixote has no CSV scan. Its Python surface is `from_arrow(table) .sink_vortex(path)` / `scan_vortex(path)`, so PyArrow owns CSV parsing and type inference either way; FFI would only add a C++ shim layer.
-- The Mojo binary owns CLI parsing, the overwrite check, and the atomic publish. It calls `csv2vortex.convert.convert_csv` in `python/` via Mojo's embedded-Python interop (`std.python.Python`).
+- Quixote has no CSV scan, so Arrow C++ (`arrow/csv`) owns CSV parsing and type inference in `native/vex_convert.cc`; Quixote's C++ SDK (`FromArrow`/`WriteVortex`/`ScanVortex`) owns the Vortex write and read-back check.
+- The Mojo binary owns CLI parsing, the overwrite check, and the atomic publish. It `dlopen`s `libvex_bridge` (`src/bridge.mojo`) and calls `vex_convert_csv`.
+- The `python/` package is retained only as a test/CI reference implementation (round-trip assertions, lint gates); it is not shipped or invoked by `vex`.
 
 ```text
-csv2vortex (Mojo) ── Python interop ──> pyarrow.csv.read_csv ──> Arrow table
-                                      └─> quixote.from_arrow(...).sink_vortex(tmp)
-                                      └─> quixote.scan_vortex(tmp)  (verify)
-Mojo: os.replace(tmp, output)         (atomic publish)
+vex (Mojo) ── dlopen ──> libvex_bridge ──> arrow::csv::ReadCSV ──> Arrow table
+                                      └─> quixote::WriteVortex(tmp)
+                                      └─> quixote::ScanVortex(tmp)  (verify)
+Mojo: rename(tmp, output)           (atomic publish)
 ```
 
 ### Type mapping and writer limits
 
-PyArrow's CSV reader infers `string`, `int64`, `float64`, `bool`, `date`, and `timestamp` columns. Known Quixote/Vortex writer limits, and why they do not bite on the CSV path:
+Arrow C++'s CSV reader infers `string`, `int64`, `float64`, `bool`, `date`, and `timestamp` columns. Known Quixote/Vortex writer limits, and why they do not bite on the CSV path:
 
-- Nested struct/list/map columns containing strings or binary are refused by the writer. CSV cannot produce nested columns; `convert.py` still walks the schema and fails with a column-naming error if one appears.
+- Nested struct/list/map columns containing strings or binary are refused by the writer. CSV cannot produce nested columns; the native bridge walks the schema and fails with a column-naming error if one appears.
 - `LargeUtf8`/`LargeBinary`/`LargeList` read back as the non-Large types. The CSV reader infers plain `string`, so round-trips are exact.
 - Unsupported types (e.g. bit-widths the engine lacks) fail at write time with the column named in the error.
 

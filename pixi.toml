@@ -1,7 +1,7 @@
 [workspace]
 name = "mojo-csv2vortex"
 version = "0.1.0"
-description = "CSV-to-Vortex converter in Mojo, via Quixote (source-built with Vortex) and PyArrow"
+description = "CSV-to-Vortex converter (vex): Mojo CLI + native libvex_bridge (Arrow C++ + Quixote Vortex)"
 authors = ["Elvis Kahoro <github@elvis.ai>"]
 channels = [
   "https://conda.modular.com/max-nightly",
@@ -19,5 +19,8 @@ pytest = "*"
 [tasks]
 test = "bash scripts/test.sh"
 format = "find src cmd tests -name '*.mojo' -print0 | xargs -0 mojo format -l 88"
+build-native-bridge = "bash scripts/build_native_bridge.sh"
 build = "bash scripts/build.sh"
+vex = "./build/csv2vortex-bin"
+vortex-csv = "./build/csv2vortex-bin"
 csv2vortex = "./build/csv2vortex-bin"

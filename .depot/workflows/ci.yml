@@ -1,6 +1,6 @@
-# Depot CI for elviskahoro/mojo-csv2vortex (mirrors .rwx/ci.yml tasks):
-# fast suite + heavy Quixote+Vortex source build with round-trip enabled.
-#   depot ci run --workflow .depot/workflows/ci.yml [--job roundtrip] [-f]
+# Depot CI for elviskahoro/mojo-csv2vortex (mirrors CircleCI + .rwx/ci.yml).
+# Shared scripts: packages/mojo-csv2vortex/scripts/ci_*.sh
+#   depot ci run --workflow packages/mojo-csv2vortex/.depot/workflows/ci.yml [-f]
 name: csv2vortex-ci
 
 on:
@@ -19,20 +19,12 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - name: Install pinned pixi + deps, run tests
+      - name: Fast suite
         run: |
           set -euo pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq build-essential git
-          case "$(uname -m)" in
-            x86_64) pa=x86_64; ph=6d2a576bde0a7b26533a068fec0aea6e4ee21c36668efc1dc73fce90110906ae ;;
-            aarch64) pa=aarch64; ph=0957b6352d077bb3ffcce913f90b1e6cfbc6b98888a45d59ee2910e8c4811110 ;;
-          esac
-          curl -fsSL --retry 3 -o /tmp/pixi.tgz "https://github.com/prefix-dev/pixi/releases/download/v0.84.2/pixi-$pa-unknown-linux-musl.tar.gz"
-          echo "$ph  /tmp/pixi.tgz" | sha256sum -c -
-          mkdir -p "$HOME/.pixi/bin" && tar xzf /tmp/pixi.tgz -C "$HOME/.pixi/bin" pixi
-          export PATH="$HOME/.pixi/bin:$PATH"
-          pixi install --locked
-          pixi run test
+          if [[ -f packages/mojo-csv2vortex/pixi.toml ]]; then d=packages/mojo-csv2vortex/scripts; else d=scripts; fi
+          bash "${d}/ci_fast_test.sh"
 
   roundtrip:
     name: quixote+vortex round-trip
@@ -40,33 +32,39 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - name: Build Quixote with Vortex, run round-trip + CLI end to end
+      - name: Native round-trip + CLI
         run: |
           set -euo pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq build-essential git cmake ninja-build
-          case "$(uname -m)" in
-            x86_64) pa=x86_64; ph=6d2a576bde0a7b26533a068fec0aea6e4ee21c36668efc1dc73fce90110906ae; ua=x86_64-unknown-linux-gnu; uh=5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9 ;;
-            *) echo "unsupported arch $(uname -m)" >&2; exit 1 ;;
-          esac
-          curl -fsSL --retry 3 -o /tmp/pixi.tgz "https://github.com/prefix-dev/pixi/releases/download/v0.84.2/pixi-$pa-unknown-linux-musl.tar.gz"
-          echo "$ph  /tmp/pixi.tgz" | sha256sum -c -
-          mkdir -p "$HOME/.pixi/bin" && tar xzf /tmp/pixi.tgz -C "$HOME/.pixi/bin" pixi
-          curl -fsSL --retry 3 -o /tmp/uv.tgz "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-$ua.tar.gz"
-          echo "$uh  /tmp/uv.tgz" | sha256sum -c -
-          mkdir -p "$HOME/.local/bin" && tar xzf /tmp/uv.tgz -C "$HOME/.local/bin" --strip-components=1 "uv-$ua/uv"
-          curl -fsSL --retry 3 -o /tmp/rustup-init "https://static.rust-lang.org/rustup/dist/$ua/rustup-init"
-          curl -fsSL --retry 3 -o /tmp/rustup-init.sha256 "https://static.rust-lang.org/rustup/dist/$ua/rustup-init.sha256"
-          (cd /tmp && sha256sum -c rustup-init.sha256)
-          chmod +x /tmp/rustup-init
-          /tmp/rustup-init -y --profile minimal --default-toolchain none --no-modify-path
-          export PATH="$HOME/.pixi/bin:$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
-          pixi install --locked
-          bash scripts/build_quixote_vortex.sh
-          QUIXOTE_TEST_VORTEX=1 pixi run test
-          pixi run build
-          pixi run csv2vortex tests/sample.csv /tmp/sample.vortex
-          pixi run python -c 'import quixote as qe; t = qe.scan_vortex("/tmp/sample.vortex").to_arrow(); assert t.num_rows == 4, t.num_rows; assert [f.name for f in t.schema] == ["region", "amount", "active", "day"]; print("round-trip ok:", t.num_rows, "rows")'
-          if pixi run csv2vortex tests/sample.csv /tmp/sample.vortex; then
-            echo "expected refusal without --overwrite" >&2; exit 1
-          fi
-          pixi run csv2vortex --overwrite tests/sample.csv /tmp/sample.vortex
+          if [[ -f packages/mojo-csv2vortex/pixi.toml ]]; then d=packages/mojo-csv2vortex/scripts; else d=scripts; fi
+          bash "${d}/ci_roundtrip.sh"
+      - name: Bundle portable tree (linux x86_64)
+        run: |
+          if [[ -f packages/mojo-csv2vortex/pixi.toml ]]; then d=packages/mojo-csv2vortex/scripts; else d=scripts; fi
+          bash "${d}/ci_bundle_linux.sh"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: csv2vortex-linux-x86_64
+          path: /tmp/csv2vortex-linux-x86_64.tar.gz
+
+  roundtrip-macos:
+    name: quixote+vortex round-trip (macos arm64)
+    runs-on: depot-macos-15
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Native round-trip + CLI
+        run: |
+          set -euo pipefail
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          brew install cmake ninja git
+          if [[ -f packages/mojo-csv2vortex/pixi.toml ]]; then d=packages/mojo-csv2vortex/scripts; else d=scripts; fi
+          bash "${d}/ci_roundtrip.sh"
+      - name: Bundle portable tree (macos arm64)
+        run: |
+          if [[ -f packages/mojo-csv2vortex/pixi.toml ]]; then d=packages/mojo-csv2vortex/scripts; else d=scripts; fi
+          bash "${d}/ci_bundle_macos.sh"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: csv2vortex-macos-arm64
+          path: /tmp/csv2vortex-macos-arm64.tar.gz

@@ -70,30 +70,57 @@ uv python install --install-dir prefix/python --no-bin
 UV_PYTHON_INSTALL_DIR="${PWD}/prefix/python" \
 	uv sync --managed-python --locked --no-install-project --group dev --group interop
 
+CMAKE_EXTRA=()
+if [[ "$(uname -s)" == Darwin ]]; then
+	# Quixote native tests use std::jthread; Depot macOS runners' default
+	# /usr/bin/g++ does not provide it. Skip C++ tests on Apple hosts—the
+	# Python Vortex round-trip in CI is the conversion gate.
+	CMAKE_EXTRA=(-DBUILD_TESTING=OFF)
+fi
+
+SDK="${ROOT}/build/quixote-sdk"
+ARROW_DIR="${QUIXOTE_SRC}/tests/qualification/pyarrow"
+cd "${ROOT}"
+PIXIPY="$(pixi run python -c 'import sys; print(sys.executable)')"
+cd "${QUIXOTE_SRC}"
+
 cmake --preset dev \
 	-DQUIXOTE_DEVELOPER_MODE=OFF \
 	-DQUIXOTE_BUILD_VORTEX=ON \
-	-DQUIXOTE_VORTEX_SOURCE="${VORTEX_SRC}"
+	-DQUIXOTE_BUILD_ARROW_ADAPTER=ON \
+	-DQUIXOTE_VORTEX_SOURCE="${VORTEX_SRC}" \
+	-DArrow_DIR="${ARROW_DIR}" \
+	-DPython_EXECUTABLE="${PIXIPY}" \
+	"${CMAKE_EXTRA[@]}"
 cmake --build --preset dev
+cmake --install "${QUIXOTE_SRC}/build/dev" --prefix "${SDK}" --component Development
+echo "installed Quixote SDK: ${SDK}"
 # vortex_write's InPlaceRewriteWithRestoredMtime aborts on Depot's
 # ubuntu-24.04 runners (footer cache serves the old schema after an
 # in-place byteswap with restored mtime); upstream test, not our gate.
-# The other vortex tests stay fatal, and the Python round-trip below is
-# the real conversion gate.
-ctest --preset dev -L vortex -E vortex_write --no-tests=error --output-on-failure
+# The other vortex tests stay fatal on Linux, and the Python round-trip
+# below is the real conversion gate.
+if [[ "$(uname -s)" != Darwin ]]; then
+	ctest --preset dev -L vortex -E vortex_write --no-tests=error --output-on-failure
+fi
 
 # Install the Python module with the same Vortex settings, editable, into
-# this repo's pixi environment (the interpreter Mojo embeds).
+# this repo's pixi environment (still used for tests/CI verification; the vex binary itself is native-only).
 cd "${ROOT}"
 # --no-build-isolation below needs Quixote's pinned build deps in the pixi
 # env first (versions from its pyproject build-system at $QUIXOTE_REF).
-PIXIPY="$(pixi run python -c 'import sys; print(sys.executable)')"
 pixi run uv pip install --python "${PIXIPY}" \
 	"scikit-build-core==1.1.1" "nanobind==3.1.0"
+QUIXOTE_PIP_CMAKE=(
+	-C cmake.define.QUIXOTE_BUILD_VORTEX=ON
+	-C cmake.define.QUIXOTE_VORTEX_SOURCE="${VORTEX_SRC}"
+)
+if [[ "$(uname -s)" == Darwin ]]; then
+	QUIXOTE_PIP_CMAKE+=(-C cmake.define.BUILD_TESTING=OFF)
+fi
 pixi run uv pip install --python "${PIXIPY}" \
 	--no-build-isolation --no-deps -e "${QUIXOTE_SRC}" \
-	-C cmake.define.QUIXOTE_BUILD_VORTEX=ON \
-	-C cmake.define.QUIXOTE_VORTEX_SOURCE="${VORTEX_SRC}"
+	"${QUIXOTE_PIP_CMAKE[@]}"
 
 pixi run python -c 'import quixote as qe; print("quixote:", qe.__file__, qe.__version__)'
 echo "done: Quixote+Vortex Python module installed. Run: pixi run test"

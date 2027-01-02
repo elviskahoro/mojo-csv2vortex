@@ -1,6 +1,6 @@
 """Csv2vortex: convert a CSV file to a Vortex file.
 
-    csv2vortex [--overwrite] <input.csv> <output.vortex>
+    vex [--overwrite] <input.csv> [-o <output.vortex>]
 
 The output is written to `<output>.tmp.vortex` first and renamed into place
 only on success, so a failed conversion never leaves a partial output and
@@ -8,19 +8,16 @@ never touches an existing one. Vortex writes are themselves atomic
 (Quixote publishes only after the footer is written); the temp+rename here
 keeps that guarantee at the CLI level regardless of writer internals.
 
-Build: `pixi run build` (see scripts/build.sh). Run the binary under
-`pixi run` (its embedded Python is the pixi environment's interpreter):
-`pixi run csv2vortex <input.csv> <output.vortex>`. The Quixote Python
-module must be source-built with Vortex enabled first:
-scripts/build_quixote_vortex.sh.
+Build: `pixi run build` (see scripts/build.sh). Conversion is native only:
+`libvex_bridge` (Arrow C++ CSV + Quixote Vortex, built by
+scripts/build_native_bridge.sh). The binary does not link or embed Python.
 """
 
-from std.os import getenv
-from std.python import Python
+from std.ffi import OwnedDLHandle, c_int, external_call
 from std.sys import argv, exit
 
-from csv2vortex.cli import Options, parse_args, tmp_output_path, usage
-from csv2vortex.convert import convert_csv
+from csv2vortex.bridge import convert_csv_native, open_bridge
+from csv2vortex.cli import Options, cli_prog, parse_args, tmp_output_path, usage
 
 
 def _exists(path: String) -> Bool:
@@ -32,61 +29,37 @@ def _exists(path: String) -> Bool:
         return False
 
 
-def _python_path(argv0: String) raises -> String:
-    """Locate the embedded-Python module dir (`python/` in the source tree).
-
-    Override with CSV2VORTEX_PYTHONPATH; else derive from the binary path
-    (`build/csv2vortex-bin` -> `<root>/python`); else fall back to ./python.
-    """
-    var override = getenv("CSV2VORTEX_PYTHONPATH", "")
-    if override != "":
-        return override
-    var os_mod = Python.import_module("os")
-    var exe_dir = String(os_mod.path.dirname(os_mod.path.abspath(argv0)))
-    var cands = List[String]()
-    cands.append(exe_dir + "/../python")
-    cands.append(exe_dir + "/python")
-    for i in range(len(cands)):
-        if _exists(cands[i] + "/csv2vortex/convert.py"):
-            return cands[i]
-    return String("python")
+def _unlink(path: String) -> None:
+    var p = path
+    _ = external_call["unlink", c_int](p.as_c_string_span())
 
 
-def _run(opts: Options) raises:
+def _rename(src: String, dst: String) raises:
+    var s = src
+    var d = dst
+    var rc = external_call["rename", c_int](s.as_c_string_span(), d.as_c_string_span())
+    if rc != 0:
+        raise Error(cli_prog() + ": failed to publish output")
+
+
+def _run(opts: Options, lib: OwnedDLHandle) raises:
     if not _exists(opts.input):
-        raise Error("csv2vortex: input not found: " + opts.input)
+        raise Error(cli_prog() + ": input not found: " + opts.input)
     if _exists(opts.output) and not opts.overwrite:
         raise Error(
-            "csv2vortex: output already exists (pass --overwrite to replace): "
+            cli_prog() + ": output already exists (pass --overwrite to replace): "
             + opts.output
         )
 
-    var py_path = _python_path(String(argv()[0]))
-    var sys_mod = Python.import_module("sys")
-    _ = sys_mod.path.insert(0, py_path)
-
-    var os_mod = Python.import_module("os")
     var tmp = tmp_output_path(opts.output)
     try:
-        convert_csv(opts.input, tmp)
+        convert_csv_native(lib, opts.input, tmp, True)
     except e:
-        try:
-            _ = os_mod.unlink(tmp)
-        except:
-            pass
-        raise Error(String(e))  # convert_csv already prefixes
+        _unlink(tmp)
+        raise Error(String(e))
 
-    # Atomic publish: same directory, same filesystem.
-    try:
-        _ = os_mod.replace(tmp, opts.output)
-    except e:
-        try:
-            _ = os_mod.unlink(tmp)
-        except:
-            pass
-        raise Error("csv2vortex: failed to publish output: " + String(e))
-
-    print("csv2vortex: wrote " + opts.output)
+    _rename(tmp, opts.output)
+    print(cli_prog() + ": wrote " + opts.output)
 
 
 def main():
@@ -107,7 +80,8 @@ def main():
         exit(2)
 
     try:
-        _run(opts)
+        var lib = open_bridge(String(argv()[0]))
+        _run(opts, lib)
     except e:
         print(String(e))
         exit(1)

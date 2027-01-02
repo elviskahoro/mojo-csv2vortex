@@ -1,6 +1,6 @@
 # Agent instructions — mojo-csv2vortex
 
-CSV-to-Vortex converter in Mojo via Quixote (Python interop). Tracks elviskahoro/mojo-monorepo#61.
+CSV-to-Vortex converter: Mojo CLI + native libvex_bridge (Arrow C++ CSV + Quixote Vortex). No Python at runtime. Tracks elviskahoro/mojo-monorepo#61.
 
 ## Never build locally — RWX sandbox always
 
@@ -18,7 +18,7 @@ Auth: `rwx whoami` must show Organization: elviskahoro. Tokens arrive as `RWX_AC
 
 - `cmd/csv2vortex/main.mojo` — CLI: overwrite check, temp path, atomic publish.
 - `src/cli.mojo` — pure arg parsing (unit-tested, no I/O).
-- `src/convert.mojo` — Mojo -> Python bridge (`std.python.Python`).
+- `src/bridge.mojo` — `dlopen` `libvex_bridge`, call `vex_convert_csv`. (The old `src/convert.mojo` Python bridge is deleted; the binary links no Python.)
 - `python/csv2vortex/convert.py` — PyArrow CSV read + Quixote `sink_vortex` write + `scan_vortex` read-back verification.
 - `scripts/build_quixote_vortex.sh` — pinned source build of Quixote with Vortex 0.93.0 / Rust 1.99.1. Heavy; run on RWX Linux, not a laptop loop. Builds with `-DQUIXOTE_DEVELOPER_MODE=OFF` (the `dev` preset otherwise requires ccache + mold + 50 GiB free for its workspace check).
 - `.rwx/ci.yml` — fast suite + heavy `quixote-roundtrip` task (this build, round-trip test enabled, CLI end-to-end). Standalone-repo clone layout like mojo-kson; reaches upstream via `scripts/subtree.sh push`.
@@ -27,7 +27,7 @@ Auth: `rwx whoami` must show Organization: elviskahoro. Tokens arrive as `RWX_AC
 
 - Standard Quixote wheels omit Vortex. If `scan_vortex` raises NotImplementedError ("built without Vortex support"), the wrong wheel is loaded — check `qe.__file__`, then rebuild via the script.
 - Quixote has no CSV scan; PyArrow owns CSV parsing. Do not add a C++ FFI path without re-deciding the integration question in issue #61.
-- The Mojo binary embeds the pixi environment's Python: the Quixote module must be installed into that same environment (the build script does). Run the binary via `pixi run csv2vortex ...`; bare execution outside the pixi env crashes (`PyRun_SimpleString` not found).
+- The Mojo binary links no Python (no `std.python` import anywhere under `src/`/`cmd/`): it runs bare outside pixi as long as `libvex_bridge` and its Arrow/Quixote libs resolve (rpath or `DYLD_LIBRARY_PATH`/`LD_LIBRARY_PATH`, `VEX_BRIDGE_LIB` override). `pixi run vex ...` (`vortex-csv`/`csv2vortex` aliases) is only a convenience wrapper. The `python/` package remains a test/CI reference only.
 - Format Mojo with `mojo format -l 88` (`pixi run format`), in the sandbox.
 
 ## Lint / type-check gates (scaffold-mojo adoption, #76)
