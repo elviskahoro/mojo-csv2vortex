@@ -8,4 +8,10 @@ tar -tzf /tmp/csv2vortex-linux-x86_64.tar.gz
 if tar -tzf /tmp/csv2vortex-linux-x86_64.tar.gz | grep -qiE "libpython|site-packages|\.pixi/|python[0-9.]+/"; then
 	echo "error: Python/pixi payload in bundle" >&2; exit 1
 fi
+
+echo "== bare bundle smoke test (no pixi/python env) =="
+SMOKE="$(mktemp -d)"
+tar -xzf "/tmp/csv2vortex-linux-x86_64.tar.gz" -C "${SMOKE}"
+env -i PATH="/usr/bin:/bin" "${SMOKE}/run-vex.sh" "${PWD}/tests/sample.csv" -o "${SMOKE}/sample.vortex"
+test -s "${SMOKE}/sample.vortex" && echo "bare bundle convert ok"
 ls -lh /tmp/csv2vortex-linux-x86_64.tar.gz
