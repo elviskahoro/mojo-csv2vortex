@@ -68,6 +68,45 @@ for f in bundle/build/csv2vortex-bin bundle/lib/libvex_bridge.* bundle/lib/libar
 	[[ -f "${f}" ]] && strip "${f}" 2>/dev/null || true
 done
 
+# Copy every remaining @rpath dependency of the binary and the bridge
+# (e.g. libKGENCompilerRTShared.dylib, the Mojo runtime the binary links)
+# from the pixi prefix lib. Without these the bundle only runs where a
+# pixi env happens to sit at the build-time absolute rpath — the Depot
+# smoke test passed spuriously that way; a bare local run aborts in dyld.
+for dep_B in bundle/build/csv2vortex-bin bundle/lib/libvex_bridge.*; do
+	[[ -f "${dep_B}" ]] || continue
+	if [[ "$(uname -s)" == Darwin ]]; then
+		deps="$(otool -L "${dep_B}" | awk 'NR>1 {print $1}' | grep '^@rpath/' || true)"
+	else
+		deps="$(ldd "${dep_B}" | awk '{print $1}' | grep '^@rpath/' || true)"
+	fi
+	for dep in ${deps}; do
+		base="$(basename "${dep}")"
+		if [[ ! -f "bundle/lib/${base}" && -f "${PREFIX_LIB}/${base}" ]]; then
+			cp -fL "${PREFIX_LIB}/${base}" "bundle/lib/${base}"
+			strip "bundle/lib/${base}" 2>/dev/null || true
+			echo "bundle rpath dep: ${PREFIX_LIB}/${base} -> bundle/lib/${base}"
+		fi
+	done
+done
+# Assert closure: every @rpath dep of the shipped binary/bridge is in
+# bundle/lib (system deps under /usr/lib and /System are exempt).
+for dep_B in bundle/build/csv2vortex-bin bundle/lib/libvex_bridge.*; do
+	[[ -f "${dep_B}" ]] || continue
+	if [[ "$(uname -s)" == Darwin ]]; then
+		deps="$(otool -L "${dep_B}" | awk 'NR>1 {print $1}' | grep '^@rpath/' || true)"
+	else
+		deps="$(ldd "${dep_B}" | awk '{print $1}' | grep '^@rpath/' || true)"
+	fi
+	for dep in ${deps}; do
+		base="$(basename "${dep}")"
+		[[ -f "bundle/lib/${base}" ]] || {
+			echo "error: ${dep_B} needs ${base} but it is not in bundle/lib" >&2
+			exit 1
+		}
+	done
+done
+
 # Fail the bundle if anything linked into it needs Python.
 for f in bundle/build/csv2vortex-bin bundle/lib/libvex_bridge.*; do
 	case "$(uname -s)" in
