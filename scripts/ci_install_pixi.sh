@@ -13,9 +13,18 @@ Darwin)
 	;;
 Linux)
 	case "$(uname -m)" in
-	x86_64) pa=x86_64; ph=6d2a576bde0a7b26533a068fec0aea6e4ee21c36668efc1dc73fce90110906ae ;;
-	aarch64) pa=aarch64; ph=0957b6352d077bb3ffcce913f90b1e6cfbc6b98888a45d59ee2910e8c4811110 ;;
-	*) echo "unsupported arch $(uname -m)" >&2; exit 1 ;;
+	x86_64)
+		pa=x86_64
+		ph=6d2a576bde0a7b26533a068fec0aea6e4ee21c36668efc1dc73fce90110906ae
+		;;
+	aarch64)
+		pa=aarch64
+		ph=0957b6352d077bb3ffcce913f90b1e6cfbc6b98888a45d59ee2910e8c4811110
+		;;
+	*)
+		echo "unsupported arch $(uname -m)" >&2
+		exit 1
+		;;
 	esac
 	curl -fsSL --retry 3 -o /tmp/pixi.tgz \
 		"https://github.com/prefix-dev/pixi/releases/download/v0.84.2/pixi-${pa}-unknown-linux-musl.tar.gz"

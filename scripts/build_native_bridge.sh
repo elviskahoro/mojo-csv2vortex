@@ -28,7 +28,10 @@ OUT="${NATIVE_BUILD}/libvex_bridge"
 case "$(uname -s)" in
 Darwin) OUT="${OUT}.dylib" ;;
 Linux) OUT="${OUT}.so" ;;
-*) echo "unsupported OS" >&2; exit 1 ;;
+*)
+	echo "unsupported OS" >&2
+	exit 1
+	;;
 esac
 
 mkdir -p "${ROOT}/build"

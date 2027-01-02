@@ -25,6 +25,28 @@ Linux)
 	;;
 esac
 
+# Ship stripped copies only: the tarball is the Mojo binary + native libs
+# (libvex_bridge, libarrow, Quixote/Vortex FFI) — no CPython, no pixi env,
+# no site-packages. Stripping keeps it well under the ~200MB a bundled
+# Python tree would add.
+mkdir -p bundle/build
+cp -f build/csv2vortex-bin bundle/build/csv2vortex-bin
+for f in bundle/build/csv2vortex-bin bundle/lib/libvex_bridge.* bundle/lib/libarrow.*; do
+	[[ -f "${f}" ]] && strip "${f}" 2>/dev/null || true
+done
+
+# Fail the bundle if anything linked into it needs Python.
+for f in bundle/build/csv2vortex-bin bundle/lib/libvex_bridge.*; do
+	case "$(uname -s)" in
+	Darwin) deps="$(otool -L "${f}" 2>/dev/null || true)" ;;
+	*) deps="$(ldd "${f}" 2>/dev/null || true)" ;;
+	esac
+	if printf '%s' "${deps}" | grep -qi 'python'; then
+		echo "error: ${f} links Python: ${deps}" >&2
+		exit 1
+	fi
+done
+
 cat >run-vex.sh <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
