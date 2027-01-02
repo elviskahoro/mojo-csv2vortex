@@ -16,14 +16,24 @@ PYARROW_LIB="$(pixi run python -c 'import pyarrow as pa; pa.create_library_symli
 mkdir -p bundle/lib
 cp -f build/libvex_bridge.* bundle/lib/ 2>/dev/null || cp -f build/libvex_bridge.so bundle/lib/
 
+# libarrow lives either in the pyarrow package dir (symlinks from
+# create_library_symlinks) or in the pixi prefix lib/ (conda pyarrow,
+# versioned name like libarrow.2600.1.0.dylib). Resolve whichever exists
+# and copy the real file under its real basename, matching the install
+# name libvex_bridge was linked against.
+LIBDIR="${PYARROW_LIB}"
 case "$(uname -s)" in
-Darwin)
-	cp -f "${PYARROW_LIB}/libarrow."*".dylib" bundle/lib/ 2>/dev/null || cp -f "${PYARROW_LIB}/libarrow.dylib" bundle/lib/
-	;;
-Linux)
-	cp -f "${PYARROW_LIB}/libarrow.so"* bundle/lib/
-	;;
+Darwin) pattern='libarrow*.dylib' ;;
+*) pattern='libarrow.so*' ;;
 esac
+# shellcheck disable=SC2086
+if ! ls "${LIBDIR}"/${pattern} >/dev/null 2>&1; then
+	LIBDIR="$(pixi run python -c 'import sys; print(sys.prefix + "/lib")')"
+fi
+for src in "${LIBDIR}"/${pattern}; do
+	[[ -f "${src}" ]] || continue
+	cp -fL "${src}" "bundle/lib/$(basename "${src}")"
+done
 
 # Ship stripped copies only: the tarball is the Mojo binary + native libs
 # (libvex_bridge, libarrow, Quixote/Vortex FFI) — no CPython, no pixi env,
