@@ -219,10 +219,7 @@ actions:
     - trunk-check-pre-push
 
 merge:
-  # Required statuses for the Trunk merge queue. Each name must be posted
-  # identically on PR heads and trunk-merge/** refs by .rwx/ status-checks
-  # blocks (see .rwx/trunk-check.yml). pullfrog-approval is required by
-  # GitHub ruleset only (no push trigger, so trunk-merge refs never post it).
-  required_statuses:
-    - "RWX: lint"
-    - "RWX: tach-external"
+  # No required statuses: this package builds on Depot CI only
+  # (.depot/workflows/ci.yml, macOS arm64). RWX pipelines were removed
+  # 2027-01-02 per maintainer decision; do not re-add RWX: statuses here.
+  required_statuses: []

@@ -56,14 +56,14 @@ Without this build, conversion fails with a "built without Vortex support" error
 
 ## Develop
 
-Never build or test locally on the host toolchain — use the RWX sandbox (see `AGENTS.md`):
+CI is Depot only (macOS arm64, cached) — dispatch with `depot ci run --workflow .depot/workflows/ci.yml --job roundtrip-macos -f` or push and watch the GitHub check. No RWX pipelines remain for this package.
 
 ```sh
-rwx sandbox exec -- pixi run test     # Mojo tests + Python tests
-pixi run build                        # inside the sandbox: build/csv2vortex-bin
+depot ci run --workflow .depot/workflows/ci.yml --job roundtrip-macos -f
+pixi run build                        # build/csv2vortex-bin (Depot CI does this; local needs the pixi toolchain)
 QUIXOTE_TEST_VORTEX=1                 # enables the Python round-trip test
 ```
 
 ## Status
 
-Scaffold + CLI + converter core, plus `.rwx/ci.yml` and `.depot/workflows/ci.yml`: the fast suite and the heavy `quixote-roundtrip` task (source-builds Quixote+Vortex, runs the round-trip test enabled, and converts `tests/sample.csv` end to end through the CLI). First green round-trip run: Depot, 2027-01-01 (4/4 vortex ctests with upstream `vortex_write` mtime case excluded, Python round-trip 2 passed, CLI convert/refuse/overwrite verified). Roborev/Pullfrog configs adopted from the scaffold templates. Remaining follow-ups: mojo-check/trunk adoption via `scripts/scaffold-mojo/`.
+Scaffold + CLI + converter core, plus `.depot/workflows/ci.yml` as the only CI (macOS arm64 round-trip with Depot Cache; RWX pipelines deleted 2027-01-02): source-builds Quixote+Vortex, runs the round-trip test enabled, converts `tests/sample.csv` end to end through the native CLI, and uploads the stripped no-Python bundle (`csv2vortex-macos-arm64`). First green round-trip run: Depot, 2027-01-01 (4/4 vortex ctests with upstream `vortex_write` mtime case excluded, Python round-trip 2 passed, CLI convert/refuse/overwrite verified).

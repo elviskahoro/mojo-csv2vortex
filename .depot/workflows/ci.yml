@@ -1,5 +1,5 @@
 # Depot CI for elviskahoro/mojo-csv2vortex: macOS arm64 gate only.
-# Linux runs on RWX (.rwx/ci.yml, cached quixote-build task); no Linux jobs here.
+# Linux is not built here; Depot is the only CI for this package.
 # Shared scripts: packages/mojo-csv2vortex/scripts/ci_*.sh
 #   depot ci run --workflow packages/mojo-csv2vortex/.depot/workflows/ci.yml [-f]
 name: csv2vortex-ci
