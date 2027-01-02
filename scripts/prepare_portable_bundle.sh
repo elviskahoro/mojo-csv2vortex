@@ -68,37 +68,40 @@ for f in bundle/build/csv2vortex-bin bundle/lib/libvex_bridge.* bundle/lib/libar
 	[[ -f "${f}" ]] && strip "${f}" 2>/dev/null || true
 done
 
-# Copy every remaining @rpath dependency of the binary and the bridge
-# (e.g. libKGENCompilerRTShared.dylib, the Mojo runtime the binary links)
-# from the pixi prefix lib. Without these the bundle only runs where a
-# pixi env happens to sit at the build-time absolute rpath — the Depot
-# smoke test passed spuriously that way; a bare local run aborts in dyld.
-for dep_B in bundle/build/csv2vortex-bin bundle/lib/libvex_bridge.*; do
-	[[ -f "${dep_B}" ]] || continue
+# Copy every remaining @rpath dependency of the binary and shipped libs,
+# transitively (libKGENCompilerRTShared itself needs
+# libAsyncRTRuntimeGlobals.so), from the pixi prefix lib. Without these
+# the bundle only runs where a pixi env happens to sit at the build-time
+# absolute rpath — the Depot smoke test passed spuriously that way; a
+# bare local run aborts in dyld. Iterate to a fixpoint, then assert
+# closure: every @rpath dep of every shipped file is in bundle/lib
+# (system deps under /usr/lib and /System are exempt).
+rpath_deps() {
 	if [[ "$(uname -s)" == Darwin ]]; then
-		deps="$(otool -L "${dep_B}" | awk 'NR>1 {print $1}' | grep '^@rpath/' || true)"
+		otool -L "$1" 2>/dev/null | awk 'NR>1 {print $1}' | grep '^@rpath/' || true
 	else
-		deps="$(ldd "${dep_B}" | awk '{print $1}' | grep '^@rpath/' || true)"
+		ldd "$1" 2>/dev/null | awk '{print $1}' | grep '^@rpath/' || true
 	fi
-	for dep in ${deps}; do
-		base="$(basename "${dep}")"
-		if [[ ! -f "bundle/lib/${base}" && -f "${PREFIX_LIB}/${base}" ]]; then
-			cp -fL "${PREFIX_LIB}/${base}" "bundle/lib/${base}"
-			strip "bundle/lib/${base}" 2>/dev/null || true
-			echo "bundle rpath dep: ${PREFIX_LIB}/${base} -> bundle/lib/${base}"
-		fi
+}
+for _ in 1 2 3 4 5 6 7 8; do
+	copied=0
+	for dep_B in bundle/build/csv2vortex-bin bundle/lib/*; do
+		[[ -f "${dep_B}" ]] || continue
+		for dep in $(rpath_deps "${dep_B}"); do
+			base="$(basename "${dep}")"
+			if [[ ! -f "bundle/lib/${base}" && -f "${PREFIX_LIB}/${base}" ]]; then
+				cp -fL "${PREFIX_LIB}/${base}" "bundle/lib/${base}"
+				strip "bundle/lib/${base}" 2>/dev/null || true
+				echo "bundle rpath dep: ${PREFIX_LIB}/${base} -> bundle/lib/${base}"
+				copied=1
+			fi
+		done
 	done
+	[[ "${copied}" == 0 ]] && break
 done
-# Assert closure: every @rpath dep of the shipped binary/bridge is in
-# bundle/lib (system deps under /usr/lib and /System are exempt).
-for dep_B in bundle/build/csv2vortex-bin bundle/lib/libvex_bridge.*; do
+for dep_B in bundle/build/csv2vortex-bin bundle/lib/*; do
 	[[ -f "${dep_B}" ]] || continue
-	if [[ "$(uname -s)" == Darwin ]]; then
-		deps="$(otool -L "${dep_B}" | awk 'NR>1 {print $1}' | grep '^@rpath/' || true)"
-	else
-		deps="$(ldd "${dep_B}" | awk '{print $1}' | grep '^@rpath/' || true)"
-	fi
-	for dep in ${deps}; do
+	for dep in $(rpath_deps "${dep_B}"); do
 		base="$(basename "${dep}")"
 		[[ -f "bundle/lib/${base}" ]] || {
 			echo "error: ${dep_B} needs ${base} but it is not in bundle/lib" >&2
