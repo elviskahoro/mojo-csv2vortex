@@ -79,9 +79,13 @@ if [[ "$(uname -s)" == Darwin ]]; then
 fi
 
 SDK="${ROOT}/build/quixote-sdk"
-ARROW_DIR="${QUIXOTE_SRC}/tests/qualification/pyarrow"
 cd "${ROOT}"
 PIXIPY="$(pixi run python -c 'import sys; print(sys.executable)')"
+# Arrow cmake config ships in the pixi prefix (pyarrow conda pkg:
+# lib/cmake/Arrow). The old tests/qualification/pyarrow path does not
+# exist at the pinned Quixote ref; the dev preset expects
+# $QUIXOTE_ARROW_PREFIX/lib/cmake/Arrow, i.e. sys.prefix here.
+ARROW_DIR="$("${PIXIPY}" -c 'import sys; print(sys.prefix + "/lib/cmake/Arrow")')"
 # The dev preset configure below pins Python_EXECUTABLE to the pixi python
 # and probes it for nanobind (CMakeLists execute_process), so Quixote's
 # pinned build deps must land in the pixi env BEFORE configure — installing

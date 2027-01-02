@@ -12,7 +12,7 @@ NATIVE_BUILD="${ROOT}/build/native"
 }
 
 PIXIPY="$(pixi run python -c 'import sys; print(sys.executable)')"
-ARROW_DIR="${QUIXOTE_SRC}/tests/qualification/pyarrow"
+ARROW_DIR="$("${PIXIPY}" -c 'import sys; print(sys.prefix + "/lib/cmake/Arrow")')"
 PYARROW_LIB="$(pixi run python -c 'import pyarrow as pa; pa.create_library_symlinks(); print(pa.get_library_dirs()[0])')"
 
 cmake -S "${ROOT}/native" -B "${NATIVE_BUILD}" -G Ninja \

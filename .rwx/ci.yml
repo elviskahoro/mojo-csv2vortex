@@ -101,14 +101,24 @@ tasks:
       /tmp/rustup-init -y --profile minimal --default-toolchain none --no-modify-path
       echo "$HOME/.local/bin" >> "$RWX_ENV/PATH"
       echo "$HOME/.cargo/bin" >> "$RWX_ENV/PATH"
-  # The heavyweight gate: source-build Quixote with Vortex 0.93.0 enabled
-  # (Rust + C++, scripts/build_quixote_vortex.sh), install into the pixi
-  # env, then run the full suite with the round-trip test enabled and a
-  # CLI end-to-end conversion. Cached on the build inputs only.
-  - key: quixote-roundtrip
+  # Heavy source build cached as its own task: Quixote+Vortex (Rust + C++)
+  # plus libvex_bridge. Content-filtered on every build input, and
+  # tool-cached so a filter miss replays the previous build/ tree and
+  # ninja/cargo only rebuild what changed instead of starting cold. The
+  # old combined quixote-roundtrip tool-cache (mojo-csv2vortex-ci-
+  # quixote-roundtrip) is retired: its layer was written in a different
+  # workspace layout and restored without scripts/ at the root.
+  - key: quixote-build
     use: [code, pixi, build-tools, pixi-install, heavy-tools]
-    filter: [scripts/build_quixote_vortex.sh, pixi.toml, pixi.lock]
-    tool-cache: mojo-csv2vortex-ci-quixote-roundtrip
+    filter:
+      - scripts/build_quixote_vortex.sh
+      - scripts/build_native_bridge.sh
+      - native/CMakeLists.txt
+      - native/vex_capi.h
+      - native/vex_convert.cc
+      - pixi.toml
+      - pixi.lock
+    tool-cache: mojo-csv2vortex-ci-quixote-build
     timeout: 120m
     runner:
       cpus: 8
@@ -117,5 +127,20 @@ tasks:
       set -euo pipefail
       # Do not rely on RWX_ENV PATH propagation from heavy-tools (lost when
       # sibling dependency layers merge); the binaries live in $HOME.
+      export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
+      bash scripts/build_quixote_vortex.sh
+      bash scripts/build_native_bridge.sh
+  # The heavyweight gate: full suite with the round-trip test enabled and
+  # a CLI end-to-end conversion, on top of the cached quixote-build layer.
+  # ci_roundtrip.sh re-runs the two build scripts; with build/ restored
+  # they are incremental no-ops (clone/fetch, rustup, uv sync, ninja).
+  - key: quixote-roundtrip
+    use: [code, pixi, build-tools, pixi-install, heavy-tools, quixote-build]
+    timeout: 120m
+    runner:
+      cpus: 8
+      memory: 32GB
+    run: |
+      set -euo pipefail
       export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
       bash scripts/ci_roundtrip.sh
