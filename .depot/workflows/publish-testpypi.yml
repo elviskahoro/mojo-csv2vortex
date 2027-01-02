@@ -1,0 +1,177 @@
+# Build PyPI wheels (macOS arm64 + Linux x86_64) and, on request, upload
+# them to TestPyPI. Manual only — never on push/PR.
+#
+#   depot ci run --workflow .depot/workflows/publish-testpypi.yml -f
+#   # with upload (needs TEST_PYPI_TOKEN in the standalone repo's
+#   # GitHub secrets; until it exists the publish job fails closed):
+#   depot ci run --workflow .depot/workflows/publish-testpypi.yml \
+#     -f publish=true        # via workflow_dispatch inputs, see below
+#
+# Each platform job runs the full native round-trip (same scripts/cache
+# as ci.yml), stages the portable bundle into the wheel
+# (scripts/build_wheel.sh), and gates on a clean-venv smoke test
+# (scripts/smoke_wheel.sh: fresh venv, no pixi/Mojo on PATH).
+name: csv2vortex-publish-testpypi
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Upload wheels to TestPyPI (needs TEST_PYPI_TOKEN secret)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-macos:
+    name: wheel (macos arm64)
+    runs-on: depot-macos-15
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            build/quixote-vortex
+            build/quixote-sdk
+            build/native
+            build/libvex_bridge.so
+            build/libvex_bridge.dylib
+            packages/mojo-csv2vortex/build/quixote-vortex
+            packages/mojo-csv2vortex/build/quixote-sdk
+            packages/mojo-csv2vortex/build/native
+            packages/mojo-csv2vortex/build/libvex_bridge.so
+            packages/mojo-csv2vortex/build/libvex_bridge.dylib
+            .pixi
+            packages/mojo-csv2vortex/.pixi
+          key: ${{ runner.os }}-${{ runner.arch }}-quixote-vortex-${{ hashFiles('**/pixi.lock', '**/scripts/build_quixote_vortex.sh', '**/scripts/build_native_bridge.sh', '**/native/CMakeLists.txt', '**/native/vex_convert.cc', '**/native/vex_capi.h') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-quixote-vortex-
+      - name: Native round-trip + wheel + smoke (macos arm64)
+        run: |
+          set -euo pipefail
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          brew install cmake ninja git
+          if [[ -f packages/mojo-csv2vortex/pixi.toml ]]; then d=packages/mojo-csv2vortex/scripts; pkg=packages/mojo-csv2vortex; else d=scripts; pkg=.; fi
+          bash "${d}/ci_roundtrip.sh"
+          export PATH="${HOME}/.pixi/bin:${HOME}/.local/bin:${HOME}/.cargo/bin:${PATH}"
+          bash "${d}/prepare_portable_bundle.sh"
+          python3 -m venv /tmp/wheelenv
+          /tmp/wheelenv/bin/pip install -q build setuptools wheel twine
+          PYTHON=/tmp/wheelenv/bin/python bash "${d}/build_wheel.sh"
+          bash "${d}/smoke_wheel.sh" "${pkg}"/dist/*.whl
+          /tmp/wheelenv/bin/twine check "${pkg}"/dist/*.whl
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: csv2vortex-wheel-macos-arm64
+          path: |
+            dist/*.whl
+            packages/mojo-csv2vortex/dist/*.whl
+      - if: always()
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            build/quixote-vortex
+            build/quixote-sdk
+            build/native
+            build/libvex_bridge.so
+            build/libvex_bridge.dylib
+            packages/mojo-csv2vortex/build/quixote-vortex
+            packages/mojo-csv2vortex/build/quixote-sdk
+            packages/mojo-csv2vortex/build/native
+            packages/mojo-csv2vortex/build/libvex_bridge.so
+            packages/mojo-csv2vortex/build/libvex_bridge.dylib
+            .pixi
+            packages/mojo-csv2vortex/.pixi
+          key: ${{ runner.os }}-${{ runner.arch }}-quixote-vortex-${{ hashFiles('**/pixi.lock', '**/scripts/build_quixote_vortex.sh', '**/scripts/build_native_bridge.sh', '**/native/CMakeLists.txt', '**/native/vex_convert.cc', '**/native/vex_capi.h') }}
+
+  build-linux:
+    name: wheel (linux x86_64)
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            build/quixote-vortex
+            build/quixote-sdk
+            build/native
+            build/libvex_bridge.so
+            build/libvex_bridge.dylib
+            packages/mojo-csv2vortex/build/quixote-vortex
+            packages/mojo-csv2vortex/build/quixote-sdk
+            packages/mojo-csv2vortex/build/native
+            packages/mojo-csv2vortex/build/libvex_bridge.so
+            packages/mojo-csv2vortex/build/libvex_bridge.dylib
+            .pixi
+            packages/mojo-csv2vortex/.pixi
+          key: ${{ runner.os }}-${{ runner.arch }}-quixote-vortex-${{ hashFiles('**/pixi.lock', '**/scripts/build_quixote_vortex.sh', '**/scripts/build_native_bridge.sh', '**/native/CMakeLists.txt', '**/native/vex_convert.cc', '**/native/vex_capi.h') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-quixote-vortex-
+      - name: Native round-trip + wheel + smoke (linux x86_64)
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq cmake ninja-build patchelf git
+          if [[ -f packages/mojo-csv2vortex/pixi.toml ]]; then d=packages/mojo-csv2vortex/scripts; pkg=packages/mojo-csv2vortex; else d=scripts; pkg=.; fi
+          bash "${d}/ci_roundtrip.sh"
+          export PATH="${HOME}/.pixi/bin:${HOME}/.local/bin:${HOME}/.cargo/bin:${PATH}"
+          bash "${d}/prepare_portable_bundle.sh"
+          python3 -m venv /tmp/wheelenv
+          /tmp/wheelenv/bin/pip install -q build setuptools wheel twine
+          PYTHON=/tmp/wheelenv/bin/python bash "${d}/build_wheel.sh"
+          bash "${d}/smoke_wheel.sh" "${pkg}"/dist/*.whl
+          /tmp/wheelenv/bin/twine check "${pkg}"/dist/*.whl
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: csv2vortex-wheel-linux-x86_64
+          path: |
+            dist/*.whl
+            packages/mojo-csv2vortex/dist/*.whl
+      - if: always()
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            build/quixote-vortex
+            build/quixote-sdk
+            build/native
+            build/libvex_bridge.so
+            build/libvex_bridge.dylib
+            packages/mojo-csv2vortex/build/quixote-vortex
+            packages/mojo-csv2vortex/build/quixote-sdk
+            packages/mojo-csv2vortex/build/native
+            packages/mojo-csv2vortex/build/libvex_bridge.so
+            packages/mojo-csv2vortex/build/libvex_bridge.dylib
+            .pixi
+            packages/mojo-csv2vortex/.pixi
+          key: ${{ runner.os }}-${{ runner.arch }}-quixote-vortex-${{ hashFiles('**/pixi.lock', '**/scripts/build_quixote_vortex.sh', '**/scripts/build_native_bridge.sh', '**/native/CMakeLists.txt', '**/native/vex_convert.cc', '**/native/vex_capi.h') }}
+
+  publish-testpypi:
+    name: publish (TestPyPI)
+    if: inputs.publish
+    needs: [build-macos, build-linux]
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 30
+    environment: testpypi
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce # v5
+        with:
+          pattern: csv2vortex-wheel-*
+          path: dist
+          merge-multiple: true
+      - name: Upload to TestPyPI
+        env:
+          TWINE_USERNAME: __token__
+          TWINE_PASSWORD: ${{ secrets.TEST_PYPI_TOKEN }}
+          TWINE_REPOSITORY_URL: https://test.pypi.org/legacy/
+        run: |
+          set -euo pipefail
+          [[ -n "${TWINE_PASSWORD}" ]] || { echo "error: TEST_PYPI_TOKEN secret not set on this repo" >&2; exit 1; }
+          python3 -m venv /tmp/pubenv
+          /tmp/pubenv/bin/pip install -q twine
+          ls -lh dist/
+          /tmp/pubenv/bin/twine check dist/*.whl
+          /tmp/pubenv/bin/twine upload --skip-existing dist/*.whl
+          echo "uploaded: https://test.pypi.org/project/csv2vortex/"

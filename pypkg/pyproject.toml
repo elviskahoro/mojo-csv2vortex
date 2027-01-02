@@ -1,0 +1,45 @@
+# PyPI wheel for csv2vortex (mojo-python-extensions skill, malloy shape):
+# platform wheel (py3-none-<plat>) bundling the compiled Mojo binary +
+# native libs as package data. The Python side is a thin shim that execs
+# the bundled binary; there is no CPython extension and no pyarrow/quixote
+# dependency (the Vortex-enabled Quixote is not on PyPI — see ../AGENTS.md).
+# Build on Depot: scripts/build_wheel.sh (after prepare_portable_bundle.sh).
+# Version must match pixi.toml / the root pyproject.toml.
+[build-system]
+requires = ["setuptools>=70", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "csv2vortex"
+version = "0.1.0"
+description = "Convert CSV to Vortex: bundled native converter (Mojo CLI + libvex_bridge), no Python/pixi runtime deps"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Elvis Kahoro", email = "github@elvis.ai" }]
+keywords = ["vortex", "arrow", "csv", "quixote"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Operating System :: MacOS :: MacOS X",
+  "Operating System :: POSIX :: Linux",
+]
+
+[project.scripts]
+csv2vortex = "csv2vortex._cli:main"
+vex = "csv2vortex._cli:main"
+
+[project.urls]
+Repository = "https://github.com/elviskahoro/mojo-csv2vortex"
+
+[tool.setuptools]
+packages = ["csv2vortex"]
+include-package-data = true
+
+[tool.setuptools.package-data]
+csv2vortex = ["_binary/bin/csv2vortex-bin", "_binary/lib/*"]
+
+[tool.distutils.bdist_wheel]
+python-tag = "py3"
+# plat-name is set per-build by scripts/build_wheel.sh
+# (generated setup.cfg [bdist_wheel] plat-name, `python -m build`): one of
+# macosx_11_0_arm64 / manylinux_2_28_x86_64.

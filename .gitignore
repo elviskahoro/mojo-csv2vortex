@@ -3,3 +3,9 @@ build/
 __pycache__/
 *.vortex
 !tests/**/*.vortex
+# Staged native bundle for the PyPI wheel (scripts/build_wheel.sh); rebuilt per platform.
+pypkg/csv2vortex/_binary/bin/csv2vortex-bin
+pypkg/csv2vortex/_binary/lib/lib*
+pypkg/dist/
+pypkg/*.egg-info/
+dist/

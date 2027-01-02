@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Install pinned pixi on Linux or macOS and prepend to PATH.
 set -euo pipefail
-source "$(dirname "$0")/ci_cd_root.sh"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${SCRIPT_DIR}/ci_cd_root.sh"
 
 mkdir -p "${HOME}/.pixi/bin"
 case "$(uname -s)" in

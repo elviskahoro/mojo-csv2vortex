@@ -32,3 +32,12 @@ ignore = [
   "TRY003",
   "PLC0415",
 ] # PLC0415: quixote import stays lazy so a missing build gets the curated error
+# pypkg shim: same user-facing-message carve-out as convert.py, plus S603
+# (execs only the bundled binary via argv list, never a shell) and T201
+# (the console-script entry point reports to stderr like the Mojo CLI).
+"pypkg/csv2vortex/__init__.py" = [
+  "EM102",
+  "TRY003",
+  "S603",
+  "T201",
+]

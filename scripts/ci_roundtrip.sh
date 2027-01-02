@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 # Native vex gate: Quixote+Vortex, libvex_bridge, tests, CLI end-to-end.
 set -euo pipefail
-source "$(dirname "$0")/ci_cd_root.sh"
+# Absolute script dir: ci_cd_root.sh cd's to the package root, after which
+# a relative "$(dirname "$0")" (monorepo layout: packages/.../scripts)
+# no longer resolves.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${SCRIPT_DIR}/ci_cd_root.sh"
 # shellcheck source=scripts/ci_install_pixi.sh
-source "$(dirname "$0")/ci_install_pixi.sh"
+source "${SCRIPT_DIR}/ci_install_pixi.sh"
 # shellcheck source=scripts/ci_install_heavy_tools.sh
-source "$(dirname "$0")/ci_install_heavy_tools.sh"
+source "${SCRIPT_DIR}/ci_install_heavy_tools.sh"
 
 pixi install --locked
 bash scripts/build_quixote_vortex.sh

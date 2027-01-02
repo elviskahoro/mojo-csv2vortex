@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # uv + rustup (no default toolchain; build_quixote_vortex pins Rust 1.99.1).
 set -euo pipefail
-source "$(dirname "$0")/ci_cd_root.sh"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${SCRIPT_DIR}/ci_cd_root.sh"
 
 mkdir -p "${HOME}/.local/bin"
 case "$(uname -s)" in

@@ -4,14 +4,7 @@ CSV-to-Vortex converter: Mojo CLI + native libvex_bridge (Arrow C++ CSV + Quixot
 
 ## Builds run on Depot only — no RWX
 
-Maintainer decision (2027-01-02): this package does not use RWX. The whole
-`.rwx/` directory (pipelines, sandbox, roborev/pullfrog gates) was deleted;
-do not re-add it. Builds/tests run on Depot CI
-(`.depot/workflows/ci.yml`, macOS arm64 job with Depot Cache) — dispatch it
-with `depot ci run`, or just push and watch the GitHub check
-`csv2vortex-ci / quixote+vortex round-trip (macos arm64)`. Do not run
-`rwx sandbox`/`rwx run` for this package. (The monorepo-root RWX rules no
-longer apply here; this section wins for mojo-csv2vortex.)
+Maintainer decision (2027-01-02): this package does not use RWX. The whole `.rwx/` directory (pipelines, sandbox, roborev/pullfrog gates) was deleted; do not re-add it. Builds/tests run on Depot CI (`.depot/workflows/ci.yml`, macOS arm64 job with Depot Cache) — dispatch it with `depot ci run`, or just push and watch the GitHub check `csv2vortex-ci / quixote+vortex round-trip (macos arm64)`. Do not run `rwx sandbox`/`rwx run` for this package. (The monorepo-root RWX rules no longer apply here; this section wins for mojo-csv2vortex.)
 
 ```bash
 depot ci run --workflow .depot/workflows/csv2vortex-ci.yml --job roundtrip-macos -f   # from monorepo root
@@ -27,6 +20,9 @@ depot ci logs <job-id>                                                          
 - `python/csv2vortex/convert.py` — PyArrow CSV read + Quixote `sink_vortex` write + `scan_vortex` read-back verification.
 - `scripts/build_quixote_vortex.sh` — pinned source build of Quixote with Vortex 0.93.0 / Rust 1.99.1. Heavy; run on Depot macOS (cached), not a laptop loop. Builds with `-DQUIXOTE_DEVELOPER_MODE=OFF` (the `dev` preset otherwise requires ccache + mold + 50 GiB free for its workspace check).
 - `.depot/workflows/ci.yml` — the only CI: macOS arm64 round-trip + stripped no-Python bundle artifact, Depot-Cached build tree. Reaches upstream via the subtree graft below.
+- `pypkg/` — PyPI wheel source (name `csv2vortex`; distinct from the root lint project `csv2vortex-python`): thin Python shim (`convert_csv` + `csv2vortex`/`vex` console scripts) over the bundled native binary. Ships per the mojo-python-extensions skill's malloy shape (platform wheel bundling the host binary + libs), not the reference `python/` package — the Vortex-enabled Quixote is not installable from PyPI, so the wheel has no pyarrow/quixote deps and execs `_binary/bin/csv2vortex-bin` with `VEX_BRIDGE_LIB`/`LD_LIBRARY_PATH` pointed at `_binary/lib/`. Version must match `pixi.toml`/root `pyproject.toml` (build_wheel.sh asserts).
+- `scripts/build_wheel.sh` — stages `bundle/` (from `prepare_portable_bundle.sh`) into `pypkg/csv2vortex/_binary/` and builds the platform wheel (`macosx_11_0_arm64` / `manylinux_2_28_x86_64` via generated setup.cfg plat-name + `python -m build`); staged binaries are gitignored. `scripts/smoke_wheel.sh` — clean-venv gate: fresh venv (no pixi/Mojo on PATH), pip-install wheel, convert `tests/sample.csv` via API + console script.
+- `.depot/workflows/publish-testpypi.yml` — manual only: macOS arm64 + Linux x86_64 jobs (full round-trip → bundle → wheel → smoke → `twine check`), artifacts per platform; `publish` job (TestPyPI, `environment: testpypi`) runs only with `publish=true` input and fails closed without the `TEST_PYPI_TOKEN` repo secret (not yet set — set it on the standalone repo to enable uploads).
 
 ## Gotchas
 

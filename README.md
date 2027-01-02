@@ -54,6 +54,18 @@ Per [Quixote's Vortex docs](https://quixote.sh/vortex/): CMake accepts Linux x86
 
 Without this build, conversion fails with a "built without Vortex support" error that points back at the script.
 
+## PyPI package
+
+`pypkg/` builds a platform wheel (`csv2vortex`) bundling the compiled native binary and its libraries — no Python/pixi/Quixote install needed at runtime:
+
+```sh
+pip install csv2vortex   # macOS arm64 / Linux x86_64 wheels
+csv2vortex input.csv -o out.vortex
+python -c "from csv2vortex import convert_csv; convert_csv('input.csv')"
+```
+
+The Python side is a thin shim that execs the bundled binary (the `python/` reference package is not shipped — Vortex-enabled Quixote is not on PyPI). Build/verify on Depot via `.depot/workflows/publish-testpypi.yml` (manual; `scripts/build_wheel.sh` + clean-venv `scripts/smoke_wheel.sh` gate every wheel; TestPyPI upload behind the `publish` input + `TEST_PYPI_TOKEN` secret).
+
 ## Develop
 
 CI is Depot only (macOS arm64, cached) — dispatch with `depot ci run --workflow .depot/workflows/ci.yml --job roundtrip-macos -f` or push and watch the GitHub check. No RWX pipelines remain for this package.
